@@ -1,0 +1,11 @@
+{
+  "appId": "com.ragdollarchers.epicbattle",
+  "appName": "Ragdoll Archers 3D",
+  "webDir": "dist",
+  "bundledWebRuntime": false,
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  }
+}
