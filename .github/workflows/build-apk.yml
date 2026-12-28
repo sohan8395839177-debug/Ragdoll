@@ -26,25 +26,35 @@ jobs:
 
       - name: Install dependencies and build web app
         run: |
-          npm install
+          npm install --legacy-peer-deps --no-audit --no-fund
           npm run build
 
       - name: Add Capacitor Android project
         run: |
-          npm install --no-save @capacitor/core @capacitor/cli @capacitor/android
-          npx cap add android
-          # Lock game to landscape orientation for optimal archery gameplay
-          sed -i 's/android:name=".MainActivity"/android:name=".MainActivity" android:screenOrientation="sensorLandscape"/' android/app/src/main/AndroidManifest.xml
+          npm install --no-save --legacy-peer-deps --no-audit --no-fund @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          python3 -c '
+          import pathlib
+          p = pathlib.Path("android/app/src/main/AndroidManifest.xml")
+          text = p.read_text()
+          needle = "android:name=\".MainActivity\""
+          if "android:screenOrientation=" not in text and needle in text:
+              text = text.replace(needle, needle + " android:screenOrientation=\"sensorLandscape\"", 1)
+              p.write_text(text)
+          '
           npx cap sync android
 
       - name: Build Debug APK
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug --no-daemon
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: ragdoll-archers-3d-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
