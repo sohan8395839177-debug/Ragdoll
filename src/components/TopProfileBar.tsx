@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Check, Coins, Pencil, Settings, Skull, Volume2, VolumeX } from 'lucide-react';
+import { Check, Coins, Crown, Pencil, Settings, Skull, Volume2, VolumeX } from 'lucide-react';
 import { GameSnapshot } from '../game/types';
 import playerAvatarImg from '../assets/images/player_avatar_archer_1798431970096.jpg';
 
@@ -103,6 +103,12 @@ export const TopProfileBar: React.FC<TopProfileBarProps> = ({
               Lv.{snap.playerLevel} · {Math.round(xpPct)}%
             </span>
           </div>
+          {snap.playerTitle && (
+            <div className="mt-0.5 inline-flex items-center gap-1 text-[9px] font-display font-bold tracking-wider uppercase text-amber-300 truncate max-w-full">
+              <Crown className="w-2.5 h-2.5 text-amber-400 shrink-0" />
+              <span className="truncate">{snap.playerTitle}</span>
+            </div>
+          )}
         </div>
       </div>
 

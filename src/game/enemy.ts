@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GRAVITY, RagdollBody } from './physics';
 import { ENEMY_THEMES, RagdollVisual } from './character';
-import { ArrowType, EnemySpawnDef, EnemyType, PlatformDef } from './types';
+import { ArrowType, BossVariant, EnemySpawnDef, EnemyType, PlatformDef } from './types';
 
 interface EnemyStats {
   hp: number;
@@ -176,7 +176,24 @@ export class EnemyAI {
   public shockTimer = 0;
   public bossPhase = 1;
   public isDragonBoss = false;
+  public bossVariant: BossVariant = 'dark_knight';
+  public aggression = 1.0;
+  public multiShot = 1;
+  public arrowOverride: ArrowType | null = null;
+  public shieldActive = false;
+  public invulnerable = false;
+  public bossShieldTimer = 0;
+  private bossShieldCooldown = 8.0;
+  private bossAttackPattern = 0;
+  private summonTriggered = false;
+  private slamCooldown = 7.5;
+  private entranceTimer = 0;
   private pendingPhaseChange = false;
+  private pendingSummon = false;
+  private pendingSummonKind: 'undead' | 'demon' | 'imperial' | 'apocalypse' | null = null;
+  private pendingGroundSlam = false;
+  private prevPlayerX = 0;
+  private hasPrevPlayer = false;
 
   private fireTimer: number;
   private drawTimer = 0;
@@ -193,41 +210,128 @@ export class EnemyAI {
     this.name = def.name || this.stats.label;
     this.homePlatformIndex = def.platformIndex;
 
-    const theme = ENEMY_THEMES[def.type];
-    this.body = new RagdollBody(def.x, def.y, theme.scale, -1);
-    this.visual = new RagdollVisual(theme, shadowTex);
-    this.visual.setBowArrowType(this.stats.arrowType);
+    const baseTheme = ENEMY_THEMES[def.type];
+    const theme =
+      def.armorColorOverride !== undefined ||
+      def.accentColorOverride !== undefined ||
+      def.capeColorOverride !== undefined ||
+      def.eyeColorOverride !== undefined
+        ? {
+            ...baseTheme,
+            armorColor: def.armorColorOverride ?? baseTheme.armorColor,
+            accentColor: def.accentColorOverride ?? baseTheme.accentColor,
+            capeColor: def.capeColorOverride ?? baseTheme.capeColor,
+            emissiveEye: def.eyeColorOverride ?? baseTheme.emissiveEye,
+            bowTrimColor: def.accentColorOverride ?? baseTheme.bowTrimColor,
+          }
+        : baseTheme;
+    const scale = def.scaleOverride ?? theme.scale;
+    this.body = new RagdollBody(def.x, def.y, scale, -1);
+    this.visual = new RagdollVisual(theme, shadowTex, scale);
+    this.arrowOverride = def.arrowOverride ?? null;
+    this.visual.setBowArrowType(this.arrowOverride ?? this.stats.arrowType);
 
     this.isDragonBoss = Boolean(def.isDragonBoss);
+    this.bossVariant = def.bossVariant ?? (this.isDragonBoss ? 'dragon' : 'dark_knight');
+    this.aggression = def.aggression ?? 1.0;
+    this.multiShot = def.multiShot ?? 1;
     this.hp = def.hpOverride ?? this.stats.hp;
     this.maxHp = def.hpOverride ?? this.stats.hp;
-    this.fireTimer = 1.2 + Math.random() * 1.4 + (def.delay ?? 0);
+    this.fireTimer = (1.1 + Math.random() * 1.3 + (def.delay ?? 0)) / Math.max(1, this.aggression * 0.9);
+
+    // Unique boss entrance drop for Apocalypse Warlord & Ultimate Emperor
+    if (this.bossVariant === 'apocalypse' || this.bossVariant === 'ultimate_emperor') {
+      this.entranceTimer = this.bossVariant === 'ultimate_emperor' ? 2.0 : 1.65;
+      this.invulnerable = true;
+      this.shieldActive = true;
+      this.body.rootY += 6.5;
+      for (const n of this.body.nodes) {
+        n.y += 6.5;
+        n.py += 6.5;
+      }
+    }
   }
 
-  public takeDamage(rawDamage: number, hitZoneMult: number, armorPierce = 0): { dmg: number; killed: boolean } {
-    if (!this.alive) return { dmg: 0, killed: false };
+  public takeDamage(
+    rawDamage: number,
+    hitZoneMult: number,
+    armorPierce = 0
+  ): { dmg: number; killed: boolean; blocked: boolean } {
+    if (!this.alive) return { dmg: 0, killed: false, blocked: false };
+    if (this.invulnerable) {
+      this.hitFlash = 0.08;
+      return { dmg: 0, killed: false, blocked: true };
+    }
     const effectiveArmor = Math.max(0, this.stats.armor - armorPierce);
-    const mitigation = Math.max(0.35, 1 - effectiveArmor / 100);
-    const dmg = Math.max(4, Math.round(rawDamage * hitZoneMult * mitigation));
+    let mitigation = Math.max(0.35, 1 - effectiveArmor / 100);
+    if (this.shieldActive) {
+      mitigation *= 0.3; // Defensive shield absorbs 70% damage
+    }
+    const dmg = Math.max(2, Math.round(rawDamage * hitZoneMult * mitigation));
     this.hp = Math.max(0, this.hp - dmg);
     this.hitFlash = 0.2;
 
     if (this.type === EnemyType.BOSS) {
       const ratio = this.hp / Math.max(1, this.maxHp);
-      if (ratio <= 0.34 && this.bossPhase < 3) {
+      if (this.bossVariant === 'ultimate_emperor') {
+        if (ratio <= 0.25 && this.bossPhase < 4) {
+          this.bossPhase = 4;
+          this.pendingPhaseChange = true;
+          this.invulnerable = true;
+          this.shieldActive = true;
+          this.bossShieldTimer = 3.5;
+          this.slamCooldown = 1.8;
+        } else if (ratio <= 0.5 && this.bossPhase < 3) {
+          this.bossPhase = 3;
+          this.pendingPhaseChange = true;
+          if (!this.summonTriggered) {
+            this.summonTriggered = true;
+            this.pendingSummon = true;
+            this.pendingSummonKind = 'imperial';
+          }
+        } else if (ratio <= 0.75 && this.bossPhase < 2) {
+          this.bossPhase = 2;
+          this.pendingPhaseChange = true;
+        }
+      } else if (ratio <= 0.34 && this.bossPhase < 3) {
         this.bossPhase = 3;
         this.pendingPhaseChange = true;
-      } else if (ratio <= 0.68 && this.bossPhase < 2) {
+        if (this.bossVariant === 'apocalypse') {
+          this.invulnerable = true;
+          this.shieldActive = true;
+          this.bossShieldTimer = 3.2;
+          this.slamCooldown = 2.0;
+        } else if (this.bossVariant === 'demon_king' && !this.summonTriggered) {
+          this.summonTriggered = true;
+          this.pendingSummon = true;
+          this.pendingSummonKind = 'demon';
+        }
+      } else if (ratio <= 0.67 && this.bossPhase < 2) {
         this.bossPhase = 2;
         this.pendingPhaseChange = true;
+        if (this.bossVariant === 'apocalypse' && !this.summonTriggered) {
+          this.summonTriggered = true;
+          this.pendingSummon = true;
+          this.pendingSummonKind = 'apocalypse';
+        } else if (this.bossVariant === 'undead_king' && !this.summonTriggered) {
+          this.summonTriggered = true;
+          this.pendingSummon = true;
+          this.pendingSummonKind = 'undead';
+        } else if (this.bossVariant === 'demon_king' && !this.summonTriggered) {
+          this.summonTriggered = true;
+          this.pendingSummon = true;
+          this.pendingSummonKind = 'demon';
+        }
       }
     }
 
     const killed = this.hp <= 0;
     if (killed) {
       this.alive = false;
+      this.shieldActive = false;
+      this.invulnerable = false;
     }
-    return { dmg, killed };
+    return { dmg, killed, blocked: false };
   }
 
   public alertIncomingArrow(arrowX: number, arrowY: number, arrowVx: number): void {
@@ -235,10 +339,11 @@ export class EnemyAI {
     const me = this.body.getCenterPosition();
     const dx = me.x - arrowX;
     // Arrow traveling toward me and within dodge distance
-    if (Math.sign(arrowVx) === Math.sign(dx) && Math.abs(dx) < 8.5 && Math.abs(arrowY - me.y) < 2.6) {
-      if (Math.random() < this.stats.dodgeChance) {
-        this.body.jump(this.type === EnemyType.BOSS ? 12 : 13.5);
-        this.dodgeCooldown = 1.6;
+    if (Math.sign(arrowVx) === Math.sign(dx) && Math.abs(dx) < 9.5 && Math.abs(arrowY - me.y) < 2.8) {
+      const dodgeMult = this.aggression > 1.2 ? 1.28 : 1.0;
+      if (Math.random() < Math.min(0.75, this.stats.dodgeChance * dodgeMult)) {
+        this.body.jump(this.type === EnemyType.BOSS ? 12.6 : 13.8);
+        this.dodgeCooldown = this.aggression > 1.2 ? 1.15 : 1.6;
       }
     }
   }
@@ -248,14 +353,89 @@ export class EnemyAI {
     platforms: PlatformDef[],
     playerPos: { x: number; y: number },
     allowAttack: boolean
-  ): { shots: EnemyShotEvent[]; dotDamage: number; fellOff: boolean; phaseChanged: boolean } {
+  ): {
+    shots: EnemyShotEvent[];
+    dotDamage: number;
+    fellOff: boolean;
+    phaseChanged: boolean;
+    summonTriggered: boolean;
+    summonKind: 'undead' | 'demon' | 'imperial' | 'apocalypse' | null;
+    groundSlamTriggered: boolean;
+  } {
     const shots: EnemyShotEvent[] = [];
     let dotDamage = 0;
     const phaseChanged = this.pendingPhaseChange;
     this.pendingPhaseChange = false;
+    const summonTriggered = this.pendingSummon;
+    const summonKind = this.pendingSummonKind;
+    this.pendingSummon = false;
+    this.pendingSummonKind = null;
+    const groundSlamTriggered = this.pendingGroundSlam;
+    this.pendingGroundSlam = false;
+
+    const playerVx = this.hasPrevPlayer ? (playerPos.x - this.prevPlayerX) / Math.max(0.016, dt) : 0;
+    this.prevPlayerX = playerPos.x;
+    this.hasPrevPlayer = true;
 
     if (this.hitFlash > 0) this.hitFlash = Math.max(0, this.hitFlash - dt);
     if (this.dodgeCooldown > 0) this.dodgeCooldown = Math.max(0, this.dodgeCooldown - dt);
+
+    // Boss entrance countdown
+    if (this.entranceTimer > 0) {
+      this.entranceTimer = Math.max(0, this.entranceTimer - dt);
+      if (this.entranceTimer <= 0) {
+        this.invulnerable = false;
+        this.shieldActive = false;
+        this.pendingGroundSlam = true;
+      }
+    }
+
+    // Boss shields & slam timers
+    if (this.alive && this.type === EnemyType.BOSS && this.entranceTimer <= 0) {
+      if (this.bossShieldTimer > 0) {
+        this.bossShieldTimer = Math.max(0, this.bossShieldTimer - dt);
+        if (this.bossShieldTimer <= 0) {
+          this.shieldActive = false;
+          this.invulnerable = false;
+        }
+      } else if (this.bossVariant === 'apocalypse' || this.bossVariant === 'ultimate_emperor') {
+        this.bossShieldCooldown -= dt;
+        if (this.bossShieldCooldown <= 0) {
+          if (this.bossVariant === 'ultimate_emperor' && this.bossPhase >= 4) {
+            this.shieldActive = true;
+            this.invulnerable = Math.random() < 0.45;
+            this.bossShieldTimer = 2.8;
+            this.bossShieldCooldown = 9.5;
+          } else if (this.bossPhase === 1) {
+            this.shieldActive = true;
+            this.invulnerable = false;
+            this.bossShieldTimer = 2.8;
+            this.bossShieldCooldown = 10.5;
+          } else if (this.bossPhase === 3) {
+            this.shieldActive = true;
+            this.invulnerable = true;
+            this.bossShieldTimer = 2.4;
+            this.bossShieldCooldown = 11.5;
+          } else {
+            this.bossShieldCooldown = 9.0;
+          }
+        }
+      }
+
+      const canSlam =
+        ((this.bossVariant === 'apocalypse' || this.bossVariant === 'ultimate_emperor') && this.bossPhase >= 3) ||
+        this.bossVariant === 'twin_titan' ||
+        this.bossVariant === 'demon_king' ||
+        this.bossVariant === 'guardian_king';
+      if (canSlam) {
+        this.slamCooldown -= dt;
+        if (this.slamCooldown <= 0 && this.body.grounded) {
+          this.slamCooldown = this.bossVariant === 'ultimate_emperor' ? 5.6 : 6.8;
+          this.body.jump(14.0);
+          this.pendingGroundSlam = true;
+        }
+      }
+    }
 
     // Status effects
     if (this.alive) {
@@ -315,72 +495,235 @@ export class EnemyAI {
         this.body.moveInput = this.strafeDir * (this.isDrawing ? 0.35 : 0.85);
       }
 
-      // Ballistic aim calculation
-      const baseAngle = solveBallisticAngle(me.x, me.y + 0.35, playerPos.x, playerPos.y + 0.25, this.stats.arrowSpeed);
+      // Predictive ballistic aim calculation (leads player movement on aggressive stages)
+      const leadTime = this.aggression > 1.2 ? Math.min(0.45, Math.abs(dx) / Math.max(18, this.stats.arrowSpeed)) * 0.55 : 0;
+      const aimX = playerPos.x + Math.max(-3.5, Math.min(3.5, playerVx * leadTime));
+      const baseAngle = solveBallisticAngle(me.x, me.y + 0.35, aimX, playerPos.y + 0.25, this.stats.arrowSpeed);
       this.body.aimAngle = baseAngle;
 
       // Attack cycle with visible bow draw telegraphing
-      if (allowAttack) {
-        const bossRate = this.bossPhase === 3 ? 1.8 : this.bossPhase === 2 ? 1.38 : 1.0;
-        const rateMult = (this.type === EnemyType.BOSS ? bossRate : 1) * this.body.frozenFactor;
+      if (allowAttack && this.entranceTimer <= 0) {
+        const bossRate =
+          this.bossVariant === 'ultimate_emperor'
+            ? this.bossPhase === 4
+              ? 2.38
+              : this.bossPhase === 3
+                ? 2.0
+                : this.bossPhase === 2
+                  ? 1.65
+                  : 1.25
+            : this.bossVariant === 'combat_robot'
+              ? 2.05
+              : this.bossVariant === 'sky_emperor'
+                ? this.bossPhase >= 3
+                  ? 2.15
+                  : 1.65
+                : this.bossVariant === 'apocalypse'
+                  ? this.bossPhase === 3
+                    ? 2.15
+                    : this.bossPhase === 2
+                      ? 1.68
+                      : 1.22
+                  : this.bossVariant === 'hellfire'
+                    ? this.bossPhase === 3
+                      ? 1.98
+                      : this.bossPhase === 2
+                        ? 1.5
+                        : 1.15
+                    : this.bossPhase === 3
+                      ? 1.8
+                      : this.bossPhase === 2
+                        ? 1.38
+                        : 1.0;
+        const rateMult = (this.type === EnemyType.BOSS ? bossRate : this.aggression) * this.body.frozenFactor;
         if (!this.isDrawing) {
           this.fireTimer -= dt * rateMult;
           this.body.drawCharge = Math.max(0, this.body.drawCharge - dt * 4);
           if (this.fireTimer <= 0) {
             this.isDrawing = true;
             this.drawTimer = 0;
-            // Boss leaps dramatically during Phase 2 & 3 volleys
-            if (this.type === EnemyType.BOSS && this.bossPhase >= 2 && this.body.grounded && Math.random() < 0.45) {
-              this.body.jump(12.8);
+            // Boss leaps dramatically during Phase 2 & 3 volleys (or Hellfire jump pattern)
+            if (
+              this.type === EnemyType.BOSS &&
+              this.body.grounded &&
+              ((this.bossPhase >= 2 && Math.random() < 0.48) || (this.bossVariant === 'apocalypse' && Math.random() < 0.38))
+            ) {
+              this.body.jump(13.2);
+            }
+            // Aggressive enemies occasionally jump-strafe across their platform
+            if (this.type !== EnemyType.BOSS && this.aggression >= 1.3 && this.body.grounded && Math.random() < 0.16) {
+              this.body.jump(12.2);
             }
           }
         } else {
-          this.drawTimer += dt * (this.type === EnemyType.FAST ? 1.6 : this.type === EnemyType.BOSS && this.bossPhase === 3 ? 1.45 : 1.1) * this.body.frozenFactor;
+          const drawRate =
+            (this.type === EnemyType.FAST
+              ? 1.65
+              : this.type === EnemyType.BOSS && this.bossPhase === 3
+                ? 1.58
+                : 1.12) *
+            Math.min(1.35, this.aggression) *
+            this.body.frozenFactor;
+          this.drawTimer += dt * drawRate;
           this.body.drawCharge = Math.min(1, this.drawTimer);
           if (this.drawTimer >= 1.0) {
             this.isDrawing = false;
             this.body.drawCharge = 0;
-            this.fireTimer = this.stats.fireInterval * (0.82 + Math.random() * 0.36);
+            this.fireTimer = this.stats.fireInterval * (0.8 + Math.random() * 0.35);
 
             const bow = this.body.getBowOrigin();
             if (this.type === EnemyType.BOSS) {
-              // Phase 1: 2 heavy arrows; Phase 2: 3-arrow blast/fire fan; Phase 3: 4-arrow Dragon storm!
-              const count = this.bossPhase === 3 ? (this.isDragonBoss ? 5 : 4) : this.bossPhase === 2 ? 3 : 2;
-              const dmgBonus = this.bossPhase === 3 ? 1.25 : this.bossPhase === 2 ? 1.12 : 1.0;
+              this.bossAttackPattern = (this.bossAttackPattern + 1) % 3;
+              const dmgBonus = this.bossPhase === 3 ? 1.32 : this.bossPhase === 2 ? 1.16 : 1.0;
+
+              let count = 2;
+              let spread = 0.11;
+              let spdBonus = this.bossPhase * 1.6;
+              if (this.bossVariant === 'ultimate_emperor') {
+                if (this.bossPhase === 1) {
+                  count = this.bossAttackPattern === 0 ? 1 : 2;
+                  spread = 0.09;
+                } else if (this.bossPhase === 2) {
+                  count = this.bossAttackPattern === 2 ? 5 : 3;
+                  spread = 0.088;
+                  spdBonus += 2.6;
+                } else if (this.bossPhase === 3) {
+                  count = this.bossAttackPattern === 0 ? 4 : 3;
+                  spread = 0.095;
+                  spdBonus += 3.6;
+                } else {
+                  count = this.bossAttackPattern === 0 ? 5 : 4;
+                  spread = 0.092;
+                  spdBonus += 4.8;
+                }
+              } else if (this.bossVariant === 'apocalypse') {
+                if (this.bossPhase === 1) {
+                  count = this.bossAttackPattern === 0 ? 1 : 2;
+                  spread = 0.095;
+                } else if (this.bossPhase === 2) {
+                  count = this.bossAttackPattern === 2 ? 4 : 3;
+                  spread = 0.1;
+                  spdBonus += 2.2;
+                } else {
+                  count = this.bossAttackPattern === 0 ? 5 : 3;
+                  spread = count === 5 ? 0.088 : 0.095;
+                  spdBonus += 3.8;
+                }
+              } else if (this.bossVariant === 'ice_dragon') {
+                count = this.bossPhase === 3 ? 5 : 3;
+                spread = 0.095;
+              } else if (this.bossVariant === 'combat_robot') {
+                count = this.bossAttackPattern === 0 ? 3 : 2;
+                spread = 0.075;
+                spdBonus += 3.4;
+              } else if (this.bossVariant === 'sky_emperor') {
+                count = this.bossPhase === 3 ? 5 : 4;
+                spread = 0.11;
+                spdBonus += 3.0;
+              } else if (this.bossVariant === 'twin_titan') {
+                count = this.bossPhase === 3 ? 3 : 2;
+                spread = 0.12;
+              } else if (this.bossVariant === 'hellfire') {
+                if (this.bossAttackPattern === 0) {
+                  count = this.bossPhase === 3 ? 4 : 3;
+                  spread = 0.082;
+                } else if (this.bossAttackPattern === 1) {
+                  count = 2;
+                  spread = 0.12;
+                  spdBonus += 2.0;
+                } else {
+                  count = this.bossPhase === 3 ? 5 : 3;
+                  spread = 0.105;
+                }
+              } else {
+                count = this.bossPhase === 3 ? (this.isDragonBoss ? 5 : 4) : this.bossPhase === 2 ? 3 : 2;
+                spread = this.bossPhase === 3 ? 0.085 : 0.11;
+              }
+
               for (let k = 0; k < count; k++) {
-                const spreadOffset = (k - (count - 1) / 2) * (this.bossPhase === 3 ? 0.085 : 0.11);
+                const spreadOffset = (k - (count - 1) / 2) * spread;
                 const ang = baseAngle + spreadOffset + (Math.random() - 0.5) * this.stats.accuracySpread;
-                const arrowType =
-                  this.isDragonBoss && this.bossPhase === 3
-                    ? k === 2
-                      ? ArrowType.ELECTRIC
-                      : k % 2 === 0
+                let arrowType: ArrowType = ArrowType.FIRE;
+                if (this.bossVariant === 'ultimate_emperor') {
+                  if (this.bossPhase === 1) arrowType = k === 0 ? ArrowType.NORMAL : ArrowType.FIRE;
+                  else if (this.bossPhase === 2) arrowType = k % 2 === 0 ? ArrowType.EXPLOSIVE : ArrowType.FIRE;
+                  else if (this.bossPhase === 3) arrowType = k % 2 === 0 ? ArrowType.ELECTRIC : ArrowType.HEAVY;
+                  else arrowType = k === Math.floor(count / 2) ? ArrowType.EMPEROR : k % 2 === 0 ? ArrowType.EXPLOSIVE : ArrowType.ELECTRIC;
+                } else if (this.bossVariant === 'undead_king') {
+                  arrowType = k % 2 === 0 ? ArrowType.POISON : ArrowType.NORMAL;
+                } else if (this.bossVariant === 'guardian_king') {
+                  arrowType = k % 2 === 0 ? ArrowType.ELECTRIC : ArrowType.EXPLOSIVE;
+                } else if (this.bossVariant === 'ice_dragon') {
+                  arrowType = k === Math.floor(count / 2) && this.bossPhase >= 2 ? ArrowType.EXPLOSIVE : ArrowType.ICE;
+                } else if (this.bossVariant === 'combat_robot') {
+                  arrowType = this.bossAttackPattern === 1 ? ArrowType.EXPLOSIVE : ArrowType.ELECTRIC;
+                } else if (this.bossVariant === 'demon_king') {
+                  arrowType = k % 2 === 0 ? ArrowType.EXPLOSIVE : ArrowType.FIRE;
+                } else if (this.bossVariant === 'twin_titan') {
+                  arrowType = k === 0 ? ArrowType.HEAVY : ArrowType.EXPLOSIVE;
+                } else if (this.bossVariant === 'sky_emperor') {
+                  arrowType = k % 2 === 0 ? ArrowType.ELECTRIC : ArrowType.FIRE;
+                } else if (this.bossVariant === 'apocalypse') {
+                  if (this.bossPhase === 1) {
+                    arrowType = k === 0 ? ArrowType.NORMAL : ArrowType.FIRE;
+                  } else if (this.bossPhase === 2) {
+                    arrowType = k % 2 === 0 ? ArrowType.EXPLOSIVE : ArrowType.FIRE;
+                  } else {
+                    arrowType =
+                      k === Math.floor(count / 2)
+                        ? ArrowType.ELECTRIC
+                        : k % 2 === 0
+                          ? ArrowType.EXPLOSIVE
+                          : ArrowType.FIRE;
+                  }
+                } else if (this.bossVariant === 'hellfire') {
+                  arrowType =
+                    this.bossAttackPattern === 1
+                      ? k === 0
                         ? ArrowType.EXPLOSIVE
-                        : ArrowType.FIRE
-                    : k % 2 === 0 || this.bossPhase === 3
-                      ? ArrowType.EXPLOSIVE
-                      : ArrowType.FIRE;
+                        : ArrowType.HEAVY
+                      : k % 2 === 0
+                        ? ArrowType.FIRE
+                        : ArrowType.EXPLOSIVE;
+                } else {
+                  arrowType =
+                    this.isDragonBoss && this.bossPhase === 3
+                      ? k === 2
+                        ? ArrowType.ELECTRIC
+                        : k % 2 === 0
+                          ? ArrowType.EXPLOSIVE
+                          : ArrowType.FIRE
+                      : k % 2 === 0 || this.bossPhase === 3
+                        ? ArrowType.EXPLOSIVE
+                        : ArrowType.FIRE;
+                }
+
                 shots.push({
                   x: bow.x,
                   y: bow.y,
-                  vx: Math.cos(ang) * (this.stats.arrowSpeed + this.bossPhase * 1.6),
-                  vy: Math.sin(ang) * (this.stats.arrowSpeed + this.bossPhase * 1.6),
+                  vx: Math.cos(ang) * (this.stats.arrowSpeed + spdBonus),
+                  vy: Math.sin(ang) * (this.stats.arrowSpeed + spdBonus),
                   damage: Math.round(this.stats.damage * dmgBonus),
                   arrowType,
                   isBoss: true,
                 });
               }
             } else {
-              const ang = baseAngle + (Math.random() - 0.5) * this.stats.accuracySpread;
-              shots.push({
-                x: bow.x,
-                y: bow.y,
-                vx: Math.cos(ang) * this.stats.arrowSpeed,
-                vy: Math.sin(ang) * this.stats.arrowSpeed,
-                damage: this.stats.damage,
-                arrowType: this.stats.arrowType,
-                isBoss: false,
-              });
+              const count = this.multiShot;
+              const aType = this.arrowOverride ?? this.stats.arrowType;
+              for (let k = 0; k < count; k++) {
+                const spreadOff = count > 1 ? (k - (count - 1) / 2) * 0.085 : 0;
+                const ang = baseAngle + spreadOff + (Math.random() - 0.5) * this.stats.accuracySpread;
+                shots.push({
+                  x: bow.x,
+                  y: bow.y,
+                  vx: Math.cos(ang) * this.stats.arrowSpeed,
+                  vy: Math.sin(ang) * this.stats.arrowSpeed,
+                  damage: count > 1 ? Math.round(this.stats.damage * 0.85) : this.stats.damage,
+                  arrowType: aType,
+                  isBoss: false,
+                });
+              }
             }
           }
         }
@@ -390,7 +733,8 @@ export class EnemyAI {
       this.body.drawCharge = 0;
     }
 
-    this.body.step(dt, platforms, this.stats.speed);
+    const speedBoost = this.type === EnemyType.BOSS && this.bossPhase >= 2 ? (this.bossPhase === 3 ? 1.55 : 1.32) : 1.0;
+    this.body.step(dt, platforms, this.stats.speed * speedBoost * Math.min(1.25, this.aggression));
 
     // Check if enemy got knocked off the arena!
     const fellOff = this.body.fellOutOfWorld;
@@ -409,14 +753,57 @@ export class EnemyAI {
       }
     }
 
+    // Visual boss phase armor glow
+    let bossGlowColor: number | null = null;
+    let bossGlowIntensity = 0;
+    if (this.type === EnemyType.BOSS && this.alive) {
+      if (this.bossVariant === 'ultimate_emperor') {
+        bossGlowColor = this.bossPhase === 4 ? 0xff2d2d : this.bossPhase === 3 ? 0xffd700 : this.bossPhase === 2 ? 0xf59e0b : 0xb45309;
+        bossGlowIntensity = this.bossPhase === 4 ? 0.95 : this.bossPhase === 3 ? 0.72 : this.bossPhase === 2 ? 0.48 : 0.25;
+      } else if (this.bossVariant === 'undead_king') {
+        bossGlowColor = 0x4ade80;
+        bossGlowIntensity = this.bossPhase >= 2 ? 0.65 : 0.3;
+      } else if (this.bossVariant === 'ice_dragon') {
+        bossGlowColor = 0x38bdf8;
+        bossGlowIntensity = this.bossPhase >= 2 ? 0.7 : 0.35;
+      } else if (this.bossVariant === 'combat_robot') {
+        bossGlowColor = this.bossPhase >= 2 ? 0xf43f5e : 0x22d3ee;
+        bossGlowIntensity = this.bossPhase >= 2 ? 0.75 : 0.38;
+      } else if (this.bossVariant === 'sky_emperor') {
+        bossGlowColor = this.bossPhase >= 3 ? 0xfde047 : 0x818cf8;
+        bossGlowIntensity = this.bossPhase >= 2 ? 0.75 : 0.35;
+      } else if (this.bossVariant === 'apocalypse') {
+        bossGlowColor = this.bossPhase === 3 ? 0xe879f9 : this.bossPhase === 2 ? 0xff4d1a : 0x991b1b;
+        bossGlowIntensity = this.bossPhase === 3 ? 0.85 : this.bossPhase === 2 ? 0.55 : 0.25;
+      } else if (this.bossVariant === 'hellfire' || this.bossVariant === 'demon_king') {
+        bossGlowColor = this.bossPhase === 3 ? 0xffb347 : this.bossPhase === 2 ? 0xff4500 : 0x9a3412;
+        bossGlowIntensity = this.bossPhase === 3 ? 0.75 : this.bossPhase === 2 ? 0.5 : 0.24;
+      } else if (this.bossPhase >= 2) {
+        bossGlowColor = this.bossPhase === 3 ? 0xff5a26 : 0x991b1b;
+        bossGlowIntensity = this.bossPhase === 3 ? 0.55 : 0.28;
+      }
+    }
+
     this.visual.syncFromRagdoll(this.body, groundY, {
       frozen: this.freezeTimer > 0,
       burning: this.burnTimer > 0,
       poisoned: this.poisonTimer > 0,
       hitFlash: this.shockTimer > 0 && Math.floor(this.shockTimer * 24) % 2 === 0 ? 0.2 : this.hitFlash,
+      bossGlowColor,
+      bossGlowIntensity,
+      shieldActive: this.shieldActive,
+      shieldColor: this.invulnerable
+        ? 0xfde047
+        : this.bossVariant === 'ultimate_emperor'
+          ? 0xffd700
+          : this.bossVariant === 'ice_dragon'
+            ? 0x38bdf8
+            : this.bossVariant === 'apocalypse'
+              ? 0xc084fc
+              : 0xff6b22,
     });
 
-    return { shots, dotDamage, fellOff, phaseChanged };
+    return { shots, dotDamage, fellOff, phaseChanged, summonTriggered, summonKind, groundSlamTriggered };
   }
 
   public dispose(): void {

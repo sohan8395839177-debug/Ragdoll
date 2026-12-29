@@ -143,8 +143,10 @@ export class PlayerHero {
 
       // Charging bow drains a tiny bit of stamina at full draw, otherwise regens smoothly
       if (this.isDrawing) {
-        this.drawCharge = Math.min(1, this.drawCharge + dt * this.drawSpeed);
-        if (this.drawCharge >= 0.99) {
+        const spec = ARROW_SPECS[this.selectedArrow];
+        const drawMult = spec.rapid ? 1.85 : 1.0;
+        this.drawCharge = Math.min(1, this.drawCharge + dt * this.drawSpeed * drawMult);
+        if (this.drawCharge >= 0.99 && !spec.rapid) {
           this.stamina = Math.max(0, this.stamina - dt * 6);
         }
       } else {

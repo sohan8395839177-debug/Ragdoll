@@ -143,15 +143,16 @@ export class RagdollVisual {
   public contactShadow: THREE.Mesh;
   public capeMesh: THREE.Mesh | null = null;
   public stuckArrows: THREE.Object3D[] = [];
+  private shieldDome: THREE.Mesh;
 
   private limbs: LimbMesh[] = [];
   private joints: Array<{ mesh: THREE.Mesh; idx: number }> = [];
   private statusMaterials: THREE.MeshStandardMaterial[] = [];
   private originalColors: number[] = [];
 
-  constructor(theme: CharacterTheme, shadowTex: THREE.CanvasTexture) {
+  constructor(theme: CharacterTheme, shadowTex: THREE.CanvasTexture, scaleOverride?: number) {
     this.group = new THREE.Group();
-    const s = theme.scale;
+    const s = scaleOverride ?? theme.scale;
 
     const bodyMat = new THREE.MeshStandardMaterial({
       color: theme.bodyColor,
@@ -316,6 +317,20 @@ export class RagdollVisual {
     this.contactShadow = new THREE.Mesh(shGeo, shMat);
     this.contactShadow.renderOrder = 1;
     this.group.add(this.contactShadow);
+
+    // Energy shield dome (used by bosses during defensive / invulnerable phases)
+    const domeGeo = new THREE.SphereGeometry(1.18 * s, 18, 14);
+    const domeMat = new THREE.MeshBasicMaterial({
+      color: 0xc084fc,
+      transparent: true,
+      opacity: 0.24,
+      wireframe: false,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    this.shieldDome = new THREE.Mesh(domeGeo, domeMat);
+    this.shieldDome.visible = false;
+    this.group.add(this.shieldDome);
   }
 
   private buildHelmet(
@@ -433,7 +448,16 @@ export class RagdollVisual {
   public syncFromRagdoll(
     body: RagdollBody,
     groundY: number,
-    status: { frozen?: boolean; burning?: boolean; poisoned?: boolean; hitFlash?: number } = {}
+    status: {
+      frozen?: boolean;
+      burning?: boolean;
+      poisoned?: boolean;
+      hitFlash?: number;
+      bossGlowColor?: number | null;
+      bossGlowIntensity?: number;
+      shieldActive?: boolean;
+      shieldColor?: number;
+    } = {}
   ): void {
     const nodes = body.nodes;
 
@@ -492,7 +516,11 @@ export class RagdollVisual {
     this.headGroup.quaternion.copy(_quat);
     if (!body.isRagdoll) {
       this.headGroup.rotateY(body.facing < 0 ? Math.PI : 0);
-      this.headGroup.rotateZ(Math.max(-0.45, Math.min(0.45, body.facing > 0 ? body.aimAngle * 0.35 : -(Math.PI - body.aimAngle) * 0.35)));
+      const localPitch =
+        body.facing > 0
+          ? body.aimAngle
+          : -Math.atan2(Math.sin(Math.PI - body.aimAngle), Math.cos(Math.PI - body.aimAngle));
+      this.headGroup.rotateZ(Math.max(-0.45, Math.min(0.45, localPitch * 0.35)));
     }
 
     // Position and rotate bow at left hand
@@ -509,7 +537,19 @@ export class RagdollVisual {
     (this.contactShadow.material as THREE.MeshBasicMaterial).opacity =
       groundY > -10 ? Math.max(0, 0.55 - heightAbove * 0.1) : 0;
 
-    // Status tint / hit flash feedback
+    // Boss defensive / invulnerability shield dome
+    if (status.shieldActive && !body.isRagdoll) {
+      this.shieldDome.visible = true;
+      this.shieldDome.position.set(pel.x, pel.y + 0.38 * body.scale, pel.z);
+      const dm = this.shieldDome.material as THREE.MeshBasicMaterial;
+      dm.color.setHex(status.shieldColor ?? 0xc084fc);
+      dm.opacity = 0.2 + Math.sin(body.animTime * 10) * 0.08;
+      this.shieldDome.rotation.y += 0.03;
+    } else {
+      this.shieldDome.visible = false;
+    }
+
+    // Status tint / hit flash / boss phase glow feedback
     const tint =
       status.hitFlash && status.hitFlash > 0
         ? 0xffffff
@@ -527,6 +567,10 @@ export class RagdollVisual {
         m.color.setHex(tint);
         m.emissive.setHex(status.hitFlash && status.hitFlash > 0 ? 0xff4422 : tint);
         m.emissiveIntensity = status.hitFlash && status.hitFlash > 0 ? 0.55 : 0.28;
+      } else if (status.bossGlowColor !== undefined && status.bossGlowColor !== null) {
+        m.color.setHex(this.originalColors[i]);
+        m.emissive.setHex(status.bossGlowColor);
+        m.emissiveIntensity = status.bossGlowIntensity ?? 0.35;
       } else {
         m.color.setHex(this.originalColors[i]);
         m.emissive.setHex(0x000000);

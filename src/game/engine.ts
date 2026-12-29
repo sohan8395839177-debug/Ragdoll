@@ -3,7 +3,9 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   AppleType,
   ArrowType,
+  BossHudEntry,
   EnemyHealthTag,
+  EnemyType,
   FloatingDamage,
   GamePhase,
   GameSnapshot,
@@ -16,7 +18,7 @@ import {
 } from './types';
 import { SoundEngine } from './audio';
 import { createProceduralTextures, ProceduralTextureSet } from './textures';
-import { ARROW_SPECS, buildArrowMesh } from './weapons';
+import { ARROW_ORDER, ARROW_SPECS, buildArrowMesh } from './weapons';
 import { GRAVITY } from './physics';
 import { PlayerHero } from './player';
 import { EnemyAI } from './enemy';
@@ -44,6 +46,7 @@ interface Projectile {
   stuckTimer: number;
   stuckPlatformIndex?: number;
   trailAccum: number;
+  hitEnemyIds?: Set<number>;
 }
 
 interface FlyingApple {
@@ -73,6 +76,7 @@ const DEFAULT_SAVE: SaveData = {
     capacityLevel: 0,
   },
   unlockedArrows: [ArrowType.NORMAL, ArrowType.FIRE, ArrowType.ICE],
+  unlockedTitles: [],
   ammo: {
     [ArrowType.NORMAL]: 999,
     [ArrowType.FIRE]: 6,
@@ -81,7 +85,13 @@ const DEFAULT_SAVE: SaveData = {
     [ArrowType.EXPLOSIVE]: 0,
     [ArrowType.POISON]: 0,
     [ArrowType.HEAVY]: 0,
+    [ArrowType.DOUBLE]: 0,
     [ArrowType.TRIPLE]: 0,
+    [ArrowType.FIVE_SPREAD]: 0,
+    [ArrowType.RAPID]: 0,
+    [ArrowType.PIERCING]: 0,
+    [ArrowType.HOMING]: 0,
+    [ArrowType.EMPEROR]: 0,
   },
   muted: false,
   showTrajectory: true,
@@ -132,9 +142,17 @@ function loadSaveData(): SaveData {
     const unlockedArrows = Array.isArray(parsed.unlockedArrows) && parsed.unlockedArrows.length > 0
       ? Array.from(new Set([ArrowType.NORMAL, ...parsed.unlockedArrows]))
       : [...DEFAULT_SAVE.unlockedArrows];
+    const completedLevels = parsed.completedLevels ?? {};
+    let unlockedLevel = typeof parsed.unlockedLevel === 'number' ? parsed.unlockedLevel : 1;
+    // Automatically preserve & advance sequential unlocks across expansion updates
+    for (let lv = 10; lv < LEVELS.length; lv++) {
+      if (completedLevels[lv] && unlockedLevel < lv + 1) unlockedLevel = lv + 1;
+    }
+
     return {
       ...structuredClone(DEFAULT_SAVE),
       ...parsed,
+      unlockedLevel: Math.min(LEVELS.length, Math.max(1, unlockedLevel)),
       skulls: typeof parsed.skulls === 'number' ? parsed.skulls : DEFAULT_SAVE.skulls,
       showTrajectory: typeof parsed.showTrajectory === 'boolean' ? parsed.showTrajectory : true,
       sfxVolume: typeof parsed.sfxVolume === 'number' ? parsed.sfxVolume : DEFAULT_SAVE.sfxVolume,
@@ -154,9 +172,10 @@ function loadSaveData(): SaveData {
       lastDailyClaim: typeof parsed.lastDailyClaim === 'string' ? parsed.lastDailyClaim : null,
       dailyStreak: typeof parsed.dailyStreak === 'number' ? parsed.dailyStreak : 0,
       unlockedArrows,
+      unlockedTitles: Array.isArray(parsed.unlockedTitles) ? parsed.unlockedTitles : [],
       upgrades: { ...DEFAULT_SAVE.upgrades, ...(parsed.upgrades ?? {}) },
       ammo: { ...DEFAULT_SAVE.ammo, ...(parsed.ammo ?? {}) },
-      completedLevels: parsed.completedLevels ?? {},
+      completedLevels,
     };
   } catch {
     return structuredClone(DEFAULT_SAVE);
@@ -213,6 +232,14 @@ export class RagdollArchersEngine {
   private levelCoinsEarned = 0;
   private levelSkullsEarned = 0;
   private newlyUnlockedArrow: ArrowType | null = null;
+  private newlyUnlockedArrows: ArrowType[] = [];
+  private newlyUnlockedTitle: string | null = null;
+  private currentWaveIndex = 0;
+  private waveTransitionTimer = 0;
+  private lightningTimer = 3.8;
+  private slowMoTimer = 0;
+  private critFlashKey = 0;
+  private lightningFlashKey = 0;
   private victoryCelebrationTimer = 0;
   private headshots = 0;
   private arrowsFired = 0;
@@ -227,6 +254,7 @@ export class RagdollArchersEngine {
   private noticeText: string | null = null;
   private noticeTimer = 0;
   private starsEarned = 0;
+  private poisonClouds: Array<{ x: number; y: number; life: number; tickTimer: number }> = [];
 
   // Input state
   private keys: Record<string, boolean> = {};
@@ -236,6 +264,7 @@ export class RagdollArchersEngine {
   private raycaster = new THREE.Raycaster();
   private ndc = new THREE.Vector2();
   private activePointerId: number | null = null;
+  private spawnGraceTimer = 0;
 
   // Camera smoothing
   private camPos = new THREE.Vector3(0, 5.2, 24);
@@ -372,6 +401,7 @@ export class RagdollArchersEngine {
     window.addEventListener('resize', this.handleResize);
     window.addEventListener('keydown', this.handleKeyDown);
     window.addEventListener('keyup', this.handleKeyUp);
+    window.addEventListener('blur', this.handleWindowBlur);
 
     const canvas = this.renderer.domElement;
     canvas.addEventListener('pointerdown', this.handlePointerDown);
@@ -382,6 +412,17 @@ export class RagdollArchersEngine {
     canvas.addEventListener('webglcontextlost', this.handleContextLost, false);
     canvas.addEventListener('webglcontextrestored', this.handleContextRestored, false);
   }
+
+  private handleWindowBlur = () => {
+    this.keys = {};
+    this.mobileMove = 0;
+    this.mobileJumpPending = false;
+    this.activePointerId = null;
+    if (this.player) {
+      this.player.isDrawing = false;
+      this.player.drawCharge = 0;
+    }
+  };
 
   private handleContextMenu = (e: MouseEvent) => e.preventDefault();
   private handleContextLost = (e: Event) => {
@@ -440,14 +481,20 @@ export class RagdollArchersEngine {
       this.player.drawCharge = 0;
       this.trajectoryLine.visible = false;
       this.showNotice('Bow reset');
-    } else if (e.code === 'Digit1') this.selectArrow(ArrowType.NORMAL);
-    else if (e.code === 'Digit2') this.selectArrow(ArrowType.FIRE);
-    else if (e.code === 'Digit3') this.selectArrow(ArrowType.ICE);
-    else if (e.code === 'Digit4') this.selectArrow(ArrowType.ELECTRIC);
-    else if (e.code === 'Digit5') this.selectArrow(ArrowType.EXPLOSIVE);
-    else if (e.code === 'Digit6') this.selectArrow(ArrowType.POISON);
-    else if (e.code === 'Digit7') this.selectArrow(ArrowType.HEAVY);
-    else if (e.code === 'Digit8') this.selectArrow(ArrowType.TRIPLE);
+    } else if (e.code === 'Digit1') this.selectArrow(ARROW_ORDER[0]);
+    else if (e.code === 'Digit2') this.selectArrow(ARROW_ORDER[1]);
+    else if (e.code === 'Digit3') this.selectArrow(ARROW_ORDER[2]);
+    else if (e.code === 'Digit4') this.selectArrow(ARROW_ORDER[3]);
+    else if (e.code === 'Digit5') this.selectArrow(ARROW_ORDER[4]);
+    else if (e.code === 'Digit6') this.selectArrow(ARROW_ORDER[5]);
+    else if (e.code === 'Digit7') this.selectArrow(ARROW_ORDER[6]);
+    else if (e.code === 'Digit8') this.selectArrow(ARROW_ORDER[7]);
+    else if (e.code === 'Digit9') this.selectArrow(ARROW_ORDER[8]);
+    else if (e.code === 'Digit0') this.selectArrow(ARROW_ORDER[9]);
+    else if (e.code === 'Minus') this.selectArrow(ARROW_ORDER[10]);
+    else if (e.code === 'Equal') this.selectArrow(ARROW_ORDER[11]);
+    else if (e.code === 'KeyB') this.selectArrow(ARROW_ORDER[12]);
+    else if (e.code === 'KeyN' && ARROW_ORDER[13]) this.selectArrow(ARROW_ORDER[13]);
   };
 
   private handleKeyUp = (e: KeyboardEvent) => {
@@ -480,9 +527,36 @@ export class RagdollArchersEngine {
     this.sound.playBowDraw(0.2);
   };
 
+  private aimForwardAtNearestEnemy(): void {
+    if (!this.player) return;
+    const bow = this.player.body.getBowOrigin();
+    const target = this.enemies.find((e) => e.alive);
+    if (target) {
+      const tc = target.body.getCenterPosition();
+      const tx = Math.max(bow.x + 2.5, tc.x);
+      const dist = Math.abs(tx - bow.x);
+      this.pointerWorld.set(tx, tc.y + dist * 0.1 + 0.35, 0);
+    } else {
+      this.pointerWorld.set(bow.x + 10, bow.y + 1.4, 0);
+    }
+    this.player.aimAngle = Math.atan2(this.pointerWorld.y - bow.y, this.pointerWorld.x - bow.x);
+    this.player.body.aimAngle = this.player.aimAngle;
+    this.player.body.facing = 1;
+  }
+
   private handlePointerMove = (e: PointerEvent) => {
     if (this.phase !== GamePhase.PLAYING) return;
-    if (this.activePointerId !== null && e.pointerId !== this.activePointerId) return;
+    // Ignore touch drags unless actively aiming on the 3D battle canvas
+    if (e.pointerType === 'touch') {
+      if (this.activePointerId === null || e.pointerId !== this.activePointerId) return;
+    } else {
+      // On mouse, ignore UI buttons/controls unless actively dragging a drawn bow
+      if (this.activePointerId !== null) {
+        if (e.pointerId !== this.activePointerId) return;
+      } else if (e.target !== this.renderer.domElement) {
+        return;
+      }
+    }
     this.updatePointerWorld(e.clientX, e.clientY);
   };
 
@@ -690,7 +764,7 @@ export class RagdollArchersEngine {
   }
 
   public setMobileMove(dir: number): void {
-    this.mobileMove = dir;
+    this.mobileMove = Math.max(-1, Math.min(1, dir));
   }
 
   public triggerMobileJump(): void {
@@ -899,21 +973,34 @@ export class RagdollArchersEngine {
       this.player.selectArrow(ArrowType.NORMAL);
     }
     this.activePointerId = null;
+    this.keys = {};
     this.mobileMove = 0;
     this.mobileJumpPending = false;
+    this.spawnGraceTimer = targetPhase === GamePhase.PLAYING ? 1.2 : 0;
 
-    // Spawn Enemies
-    for (const eDef of level.enemies) {
+    // Spawn Wave 1 (multi-wave levels) or classic level.enemies (Levels 1-10)
+    this.currentWaveIndex = 0;
+    this.waveTransitionTimer = 0;
+    this.poisonClouds = [];
+    this.lightningTimer = 4.2;
+    this.slowMoTimer = 0;
+    const initialSpawns = level.waves && level.waves.length > 0 ? level.waves[0].enemies : level.enemies;
+    for (const eDef of initialSpawns) {
       const en = new EnemyAI(eDef, this.textures.contactShadow);
       this.enemies.push(en);
       this.scene.add(en.visual.group);
     }
+
+    // Always face right and aim forward toward enemies when battle begins
+    this.aimForwardAtNearestEnemy();
 
     // Reset match metrics
     this.score = 0;
     this.levelCoinsEarned = 0;
     this.levelSkullsEarned = 0;
     this.newlyUnlockedArrow = null;
+    this.newlyUnlockedArrows = [];
+    this.newlyUnlockedTitle = null;
     this.victoryCelebrationTimer = 0;
     this.headshots = 0;
     this.arrowsFired = 0;
@@ -930,10 +1017,14 @@ export class RagdollArchersEngine {
     this.camLook.set(0, 1.8, 0);
 
     if (targetPhase === GamePhase.PLAYING) {
-      if (level.enemies.some((e) => e.type === 'boss')) {
+      if (initialSpawns.some((e) => e.type === 'boss')) {
         this.sound.playBossRoar();
       }
-      this.showNotice(`${level.name} — ${level.objective}`);
+      if (level.waves && level.waves.length > 0) {
+        this.showNotice(`${level.name} — ${level.waves[0].name}`);
+      } else {
+        this.showNotice(`${level.name} — ${level.objective}`);
+      }
     }
     this.pushSnapshot(true);
   }
@@ -1083,13 +1174,24 @@ export class RagdollArchersEngine {
     const dmg = this.player.baseDamage * spec.damageMultiplier * (0.55 + 0.55 * charge);
     const kb = 16 * spec.knockbackMultiplier * (0.55 + 0.6 * charge);
 
-    const angles = type === ArrowType.TRIPLE ? [baseAngle - 0.085, baseAngle, baseAngle + 0.085] : [baseAngle];
-    for (const ang of angles) {
+    // Multi-shot spread patterns (Double, Triple, Five Spread) with distinct non-overlapping origins
+    const shotCount = spec.shotCount ?? 1;
+    const spreadStep = spec.spreadStep ?? 0.085;
+    const angles: number[] = [];
+    for (let k = 0; k < shotCount; k++) {
+      angles.push(baseAngle + (k - (shotCount - 1) / 2) * spreadStep);
+    }
+    for (let k = 0; k < angles.length; k++) {
+      const ang = angles[k];
+      const lateral = (k - (shotCount - 1) / 2) * 0.14;
+      const ox = origin.x + Math.cos(ang) * 0.62 - Math.sin(ang) * lateral;
+      const oy = origin.y + Math.sin(ang) * 0.62 + Math.cos(ang) * lateral;
+      const speedJitter = shotCount > 1 ? 1 + (k % 2 === 0 ? 0.015 : -0.015) : 1;
       this.spawnProjectile(
-        origin.x + Math.cos(ang) * 0.55,
-        origin.y + Math.sin(ang) * 0.55,
-        Math.cos(ang) * speed,
-        Math.sin(ang) * speed,
+        ox,
+        oy,
+        Math.cos(ang) * speed * speedJitter,
+        Math.sin(ang) * speed * speedJitter,
         'player',
         type,
         dmg,
@@ -1120,6 +1222,16 @@ export class RagdollArchersEngine {
     damage: number,
     knockback: number
   ): void {
+    // Performance cap for mobile & desktop during multi-shot boss volleys
+    if (this.arrows.length >= 48) {
+      const stuckIdx = this.arrows.findIndex((ar) => ar.stuck);
+      const dropIdx = stuckIdx >= 0 ? stuckIdx : 0;
+      const old = this.arrows[dropIdx];
+      old.mesh.parent?.remove(old.mesh);
+      this.disposeObject3D(old.mesh);
+      this.arrows.splice(dropIdx, 1);
+    }
+
     const mesh = buildArrowMesh(type, owner === 'enemy' && damage >= 22 ? 1.35 : 1.0);
     mesh.position.set(x, y, 0);
     mesh.rotation.z = Math.atan2(vy, vx);
@@ -1158,9 +1270,13 @@ export class RagdollArchersEngine {
         en.body.applyRadialExplosion(x, y, 0, radius, strength);
         if (en.alive && owner === 'player') {
           const res = en.takeDamage(damage * (0.45 + 0.55 * falloff), 1.0, 20);
-          this.spawnDamagePopup(c.x, c.y + 1.0, `${res.dmg}`, '#ff8c3b', false, 'BLAST');
-          if (res.killed) {
-            this.handleEnemyKilled(en, c.x - x, 1.2, 22, false);
+          if (res.blocked) {
+            this.spawnDamagePopup(c.x, c.y + 1.0, 'IMMUNE!', '#fde047', false, 'SHIELD');
+          } else {
+            this.spawnDamagePopup(c.x, c.y + 1.0, `${res.dmg}`, '#ff8c3b', false, 'BLAST');
+            if (res.killed) {
+              this.handleEnemyKilled(en, c.x - x, 1.2, 22, false);
+            }
           }
         } else if (en.alive && owner === 'enemy') {
           en.body.applyRadialExplosion(x, y, 0, radius, strength * 0.4);
@@ -1220,13 +1336,20 @@ export class RagdollArchersEngine {
 
     if (en.type === 'boss') {
       this.hitStopTimer = en.isDragonBoss ? 0.16 : 0.11;
-      this.shakeIntensity = en.isDragonBoss ? 1.2 : 0.95;
-      this.particles.spawnExplosion(c.x, c.y, 0, en.isDragonBoss ? 5.6 : 4.5);
+      this.slowMoTimer = en.bossVariant === 'apocalypse' ? 0.95 : 0.45;
+      this.critFlashKey++;
+      this.shakeIntensity = en.isDragonBoss ? 1.35 : 0.95;
+      this.particles.spawnExplosion(c.x, c.y, 0, en.isDragonBoss ? 5.8 : 4.5);
       if (en.isDragonBoss) {
         this.sound.playBossRoar();
         this.particles.spawnFireworks(c.x, c.y + 1.5);
-        this.particles.spawnExplosion(c.x - 2.2, c.y + 1.2, 0, 3.6);
-        this.particles.spawnExplosion(c.x + 2.2, c.y + 1.0, 0, 3.6);
+        this.particles.spawnExplosion(c.x - 2.2, c.y + 1.2, 0, 3.8);
+        this.particles.spawnExplosion(c.x + 2.2, c.y + 1.0, 0, 3.8);
+        if (en.bossVariant === 'apocalypse') {
+          this.particles.spawnLightningBolt(c.x - 3, c.y + 10, c.x, c.y, 0xe879f9);
+          this.particles.spawnLightningBolt(c.x + 3, c.y + 10, c.x, c.y, 0xfde047);
+          this.lightningFlashKey++;
+        }
       }
     }
   }
@@ -1264,6 +1387,37 @@ export class RagdollArchersEngine {
       const prevY = a.y;
       const spec = ARROW_SPECS[a.type];
 
+      // Homing arrow curves smoothly toward the nearest living enemy!
+      if (a.owner === 'player' && spec.homing) {
+        let bestDist = Infinity;
+        let targetX = a.x;
+        let targetY = a.y;
+        let found = false;
+        for (const en of this.enemies) {
+          if (!en.alive) continue;
+          const ec = en.body.getCenterPosition();
+          const d = Math.hypot(ec.x - a.x, ec.y - a.y);
+          if (d < bestDist) {
+            bestDist = d;
+            targetX = ec.x;
+            targetY = ec.y + 0.35;
+            found = true;
+          }
+        }
+        if (found) {
+          const curSpeed = Math.hypot(a.vx, a.vy);
+          const curAng = Math.atan2(a.vy, a.vx);
+          const desiredAng = Math.atan2(targetY - a.y, targetX - a.x);
+          let diff = desiredAng - curAng;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          const turn = Math.max(-5.2 * dt, Math.min(5.2 * dt, diff));
+          const nextAng = curAng + turn;
+          a.vx = Math.cos(nextAng) * curSpeed;
+          a.vy = Math.sin(nextAng) * curSpeed;
+        }
+      }
+
       a.vy += GRAVITY * spec.gravityMultiplier * dt;
       a.x += a.vx * dt;
       a.y += a.vy * dt;
@@ -1274,7 +1428,13 @@ export class RagdollArchersEngine {
       a.trailAccum += dt;
       if (a.trailAccum >= 0.024) {
         a.trailAccum = 0;
-        this.particles.spawnTrailDot(a.x, a.y, 0, spec.trailColor, a.type === ArrowType.EXPLOSIVE ? 0.1 : 0.065);
+        this.particles.spawnTrailDot(
+          a.x,
+          a.y,
+          0,
+          spec.trailColor,
+          a.type === ArrowType.EXPLOSIVE || spec.homing ? 0.1 : 0.065
+        );
       }
 
       // Check shooting flying collectible apples (player arrows only)
@@ -1300,9 +1460,10 @@ export class RagdollArchersEngine {
       // 1. Check collision with enemies (if player arrow)
       if (a.owner === 'player') {
         for (const en of this.enemies) {
+          if (spec.pierces && a.hitEnemyIds?.has(en.id)) continue;
           const hit = en.body.checkSegmentHit(prevX, prevY, 0, a.x, a.y, 0, 0.1);
           if (hit) {
-            hitSomething = true;
+            if (!spec.pierces) hitSomething = true;
             this.arrowsHit++;
 
             if (a.type === ArrowType.EXPLOSIVE) {
@@ -1310,7 +1471,12 @@ export class RagdollArchersEngine {
               a.mesh.parent?.remove(a.mesh);
               this.disposeObject3D(a.mesh);
               this.arrows.splice(i, 1);
+              break;
             } else {
+              if (spec.pierces) {
+                if (!a.hitEnemyIds) a.hitEnemyIds = new Set();
+                a.hitEnemyIds.add(en.id);
+              }
               const isHead = hit.zone === 'head';
               const isArmored = en.stats.armor >= 24;
               const isHeavy = a.type === ArrowType.HEAVY;
@@ -1319,79 +1485,132 @@ export class RagdollArchersEngine {
               en.body.applyImpulse(hit.nodeIndex, a.vx * speedFactor * 0.52 * knockMult, (a.vy * speedFactor * 0.38 + 3.5) * knockMult, (Math.random() - 0.5) * 4);
 
               if (en.alive) {
-                const { dmg, killed } = en.takeDamage(a.damage, hit.multiplier, spec.armorPierce);
-                this.comboCount++;
-                this.comboTimer = 4.2;
+                const { dmg, killed, blocked } = en.takeDamage(a.damage, hit.multiplier, spec.armorPierce);
+                if (blocked) {
+                  this.sound.playHit(false, true);
+                  this.particles.spawnBurst(hit.hitX, hit.hitY, 0, 0xfde047, 10, 6, 0.1);
+                  this.spawnDamagePopup(hit.hitX, hit.hitY + 0.65, 'IMMUNE!', '#fde047', false, 'SHIELD');
+                } else {
+                  this.comboCount++;
+                  this.comboTimer = 4.2;
 
-                if (isHead) {
-                  this.headshots++;
-                  this.score += 50;
-                  this.hitStopTimer = 0.055;
-                  this.shakeIntensity = Math.max(this.shakeIntensity, 0.28);
-                }
+                  if (isHead) {
+                    this.headshots++;
+                    this.score += 50;
+                    this.hitStopTimer = 0.055;
+                    this.slowMoTimer = Math.max(this.slowMoTimer, 0.24);
+                    this.critFlashKey++;
+                    this.shakeIntensity = Math.max(this.shakeIntensity, 0.28);
+                  }
 
-                // Elemental status effects
-                if (a.type === ArrowType.FIRE) en.burnTimer = 4.5;
-                if (a.type === ArrowType.ICE) {
-                  en.freezeTimer = 4.0;
-                  this.sound.playIceShatter();
-                }
-                if (a.type === ArrowType.POISON) en.poisonTimer = 5.5;
-                if (a.type === ArrowType.ELECTRIC) {
-                  en.shockTimer = 2.6;
-                  this.sound.playElectric();
-                  this.particles.spawnLightningBolt(hit.hitX, hit.hitY + 3.8, hit.hitX, hit.hitY, 0x56f5ff);
-                  // Chain lightning arcs to up to 2 nearby enemies!
-                  let chains = 0;
-                  for (const other of this.enemies) {
-                    if (other === en || !other.alive || chains >= 2) continue;
-                    const oc = other.body.getCenterPosition();
-                    if (Math.hypot(oc.x - hit.hitX, oc.y - hit.hitY) <= 11.5) {
-                      chains++;
-                      this.particles.spawnLightningBolt(hit.hitX, hit.hitY, oc.x, oc.y, 0x7ef7ff);
-                      const arcRes = other.takeDamage(a.damage * 0.65, 1.0, 12);
-                      other.shockTimer = 1.8;
-                      this.spawnDamagePopup(oc.x, oc.y + 0.9, `${arcRes.dmg}`, '#56f5ff', false, 'ZAP!');
-                      if (arcRes.killed) {
-                        this.handleEnemyKilled(other, oc.x - hit.hitX, 1.1, 16, false);
+                  // Elemental status effects
+                  if (a.type === ArrowType.FIRE) en.burnTimer = 4.5;
+                  if (a.type === ArrowType.ICE) {
+                    en.freezeTimer = 4.0;
+                    this.sound.playIceShatter();
+                  }
+                  if (a.type === ArrowType.POISON) {
+                    en.poisonTimer = 5.5;
+                    this.poisonClouds.push({ x: hit.hitX, y: hit.hitY, life: 4.0, tickTimer: 0.5 });
+                    this.particles.spawnBurst(hit.hitX, hit.hitY, 0, 0x70e052, 14, 4.2, 0.22, 1.5, 0.9);
+                  }
+                  if (a.type === ArrowType.ELECTRIC || a.type === ArrowType.EMPEROR) {
+                    en.shockTimer = 2.6;
+                    this.sound.playElectric();
+                    this.particles.spawnLightningBolt(
+                      hit.hitX,
+                      hit.hitY + 3.8,
+                      hit.hitX,
+                      hit.hitY,
+                      a.type === ArrowType.EMPEROR ? 0xffd700 : 0x56f5ff
+                    );
+                    if (a.type === ArrowType.EMPEROR) {
+                      this.triggerExplosion(hit.hitX, hit.hitY, 3.2, a.damage * 0.5, 18, 'player');
+                    }
+                    // Chain lightning arcs to up to 2 nearby enemies!
+                    let chains = 0;
+                    for (const other of this.enemies) {
+                      if (other === en || !other.alive || chains >= 2) continue;
+                      const oc = other.body.getCenterPosition();
+                      if (Math.hypot(oc.x - hit.hitX, oc.y - hit.hitY) <= 11.5) {
+                        chains++;
+                        this.particles.spawnLightningBolt(
+                          hit.hitX,
+                          hit.hitY,
+                          oc.x,
+                          oc.y,
+                          a.type === ArrowType.EMPEROR ? 0xff5a26 : 0x7ef7ff
+                        );
+                        const arcRes = other.takeDamage(a.damage * 0.65, 1.0, 12);
+                        other.shockTimer = 1.8;
+                        if (!arcRes.blocked) {
+                          this.spawnDamagePopup(oc.x, oc.y + 0.9, `${arcRes.dmg}`, '#56f5ff', false, 'ZAP!');
+                          if (arcRes.killed) {
+                            this.handleEnemyKilled(other, oc.x - hit.hitX, 1.1, 16, false);
+                          }
+                        }
                       }
                     }
                   }
-                }
-                if (isHeavy) {
-                  this.shakeIntensity = Math.max(this.shakeIntensity, 0.36);
-                }
+                  if (isHeavy) {
+                    this.shakeIntensity = Math.max(this.shakeIntensity, 0.36);
+                  }
 
-                const color = isHead
-                  ? '#ffdf5e'
-                  : a.type === ArrowType.ELECTRIC
-                    ? '#56f5ff'
-                    : a.type === ArrowType.ICE
-                      ? '#7fe2ff'
-                      : a.type === ArrowType.POISON
-                        ? '#7ef05c'
-                        : a.type === ArrowType.FIRE
-                          ? '#ff7a2b'
+                  const color = isHead
+                    ? '#ffdf5e'
+                    : spec.homing
+                      ? '#e879f9'
+                      : spec.pierces
+                        ? '#93c5fd'
+                        : a.type === ArrowType.ELECTRIC
+                          ? '#56f5ff'
+                          : a.type === ArrowType.ICE
+                            ? '#7fe2ff'
+                            : a.type === ArrowType.POISON
+                              ? '#7ef05c'
+                              : a.type === ArrowType.FIRE
+                                ? '#ff7a2b'
+                                : isHeavy
+                                  ? '#e6d8bd'
+                                  : '#ffffff';
+                  const label = isHead
+                    ? 'HEADSHOT'
+                    : spec.pierces
+                      ? 'PIERCE!'
+                      : spec.homing
+                        ? 'SEEK!'
+                        : a.type === ArrowType.ELECTRIC
+                          ? 'SHOCK!'
                           : isHeavy
-                            ? '#e6d8bd'
-                            : '#ffffff';
-                const label = isHead ? 'HEADSHOT' : a.type === ArrowType.ELECTRIC ? 'SHOCK!' : isHeavy ? 'CRUSH' : undefined;
-                this.spawnDamagePopup(hit.hitX, hit.hitY + 0.55, `${dmg}`, color, isHead, label);
-                this.sound.playHit(isHead, isArmored);
-                this.particles.spawnBurst(hit.hitX, hit.hitY, 0, isHead ? 0xffd740 : a.type === ArrowType.ELECTRIC ? 0x45f3ff : isArmored ? 0xd9e3f0 : 0xd4382c, isHead ? 16 : 9, 6.5, 0.11);
+                            ? 'CRUSH'
+                            : undefined;
+                  this.spawnDamagePopup(hit.hitX, hit.hitY + 0.55, `${dmg}`, color, isHead, label);
+                  this.sound.playHit(isHead, isArmored);
+                  this.particles.spawnBurst(
+                    hit.hitX,
+                    hit.hitY,
+                    0,
+                    isHead ? 0xffd740 : a.type === ArrowType.ELECTRIC ? 0x45f3ff : spec.pierces ? 0x60a5fa : isArmored ? 0xd9e3f0 : 0xd4382c,
+                    isHead ? 16 : 9,
+                    6.5,
+                    0.11
+                  );
 
-                if (killed) {
-                  this.handleEnemyKilled(en, a.vx, a.vy, a.knockback, isHead);
+                  if (killed) {
+                    this.handleEnemyKilled(en, a.vx, a.vy, a.knockback, isHead);
+                  }
                 }
               }
 
-              // Physically stick the arrow into the hit bone!
-              a.stuck = true;
-              a.mesh.position.set(hit.hitX, hit.hitY, 0);
-              en.visual.attachStuckArrow(a.mesh, hit.zone, a.mesh.position, a.mesh.quaternion);
-              this.arrows.splice(i, 1);
+              if (!spec.pierces) {
+                // Physically stick non-piercing arrow into the hit bone!
+                a.stuck = true;
+                a.mesh.position.set(hit.hitX, hit.hitY, 0);
+                en.visual.attachStuckArrow(a.mesh, hit.zone, a.mesh.position, a.mesh.quaternion);
+                this.arrows.splice(i, 1);
+                break;
+              }
             }
-            break;
           }
         }
       } else if (this.player && !this.player.body.isRagdoll) {
@@ -1441,11 +1660,16 @@ export class RagdollArchersEngine {
           sh.hp -= a.damage * dmgMult;
           this.particles.spawnBurst(a.x, a.y, 0, 0x8f5b2e, 9, 5.2, 0.12);
           if (a.type === ArrowType.EXPLOSIVE) {
+            hitSomething = true;
             this.triggerExplosion(a.x, a.y, 3.3, a.damage, 18, a.owner);
             a.mesh.parent?.remove(a.mesh);
             this.disposeObject3D(a.mesh);
             this.arrows.splice(i, 1);
+          } else if (spec.pierces) {
+            this.sound.playSurfaceHit();
+            sh.mesh.rotation.z = (Math.random() - 0.5) * 0.2;
           } else {
+            hitSomething = true;
             this.sound.playSurfaceHit();
             sh.mesh.rotation.z = (Math.random() - 0.5) * 0.16;
             a.stuck = true;
@@ -1558,9 +1782,24 @@ export class RagdollArchersEngine {
       return;
     }
 
-    // All enemies defeated?
+    // All enemies in current wave defeated?
     const remaining = this.enemies.filter((e) => e.alive).length;
-    if (remaining === 0 && this.enemies.length > 0) {
+    const totalWaves = this.currentLevel.waves?.length ?? 1;
+    if (remaining === 0 && this.enemies.length > 0 && this.waveTransitionTimer <= 0) {
+      if (this.currentLevel.waves && this.currentWaveIndex < totalWaves - 1) {
+        // Trigger next wave transition!
+        this.currentWaveIndex++;
+        this.waveTransitionTimer = 2.0;
+        const nextWave = this.currentLevel.waves[this.currentWaveIndex];
+        this.sound.playArrowUnlock();
+        this.showNotice(`Wave Cleared! ${nextWave.name} incoming...`);
+        // Grant a fair small heal + stamina refill between intense waves
+        this.player.hp = Math.min(this.player.maxHp, this.player.hp + Math.round(this.player.maxHp * 0.22));
+        this.player.stamina = this.player.maxStamina;
+        this.pushSnapshot(true);
+        return;
+      }
+
       this.phase = GamePhase.VICTORY;
       this.trajectoryLine.visible = false;
       this.sound.playVictory();
@@ -1586,12 +1825,22 @@ export class RagdollArchersEngine {
         this.saveData.unlockedLevel = this.currentLevel.id + 1;
       }
 
-      // Unlock new arrow types through gameplay rewards!
-      const unlockType = this.currentLevel.unlockArrowReward;
-      if (unlockType && !this.saveData.unlockedArrows.includes(unlockType)) {
-        this.saveData.unlockedArrows.push(unlockType);
-        this.newlyUnlockedArrow = unlockType;
-        this.saveData.ammo[unlockType] = Math.min(this.player.maxArrowCapacity, (this.saveData.ammo[unlockType] ?? 0) + 5);
+      // Unlock new arrow types (single or legendary multi-weapon bundles)
+      const rewardList: ArrowType[] = [
+        ...(this.currentLevel.unlockArrowReward ? [this.currentLevel.unlockArrowReward] : []),
+        ...(this.currentLevel.unlockArrowRewards ?? []),
+      ];
+      let unlockedAny = false;
+      for (const unlockType of rewardList) {
+        if (!this.saveData.unlockedArrows.includes(unlockType)) {
+          this.saveData.unlockedArrows.push(unlockType);
+          if (!this.newlyUnlockedArrow) this.newlyUnlockedArrow = unlockType;
+          this.newlyUnlockedArrows.push(unlockType);
+          this.saveData.ammo[unlockType] = Math.min(this.player.maxArrowCapacity, (this.saveData.ammo[unlockType] ?? 0) + 6);
+          unlockedAny = true;
+        }
+      }
+      if (unlockedAny) {
         this.sound.playArrowUnlock();
       } else if (this.currentLevel.id % 2 === 0) {
         for (const t of this.saveData.unlockedArrows) {
@@ -1601,11 +1850,20 @@ export class RagdollArchersEngine {
         }
       }
 
+      // Grant Champion Title (Level 12: Apocalypse Champion)
+      if (this.currentLevel.championTitle) {
+        if (!this.saveData.unlockedTitles) this.saveData.unlockedTitles = [];
+        if (!this.saveData.unlockedTitles.includes(this.currentLevel.championTitle)) {
+          this.saveData.unlockedTitles.push(this.currentLevel.championTitle);
+        }
+        this.newlyUnlockedTitle = this.currentLevel.championTitle;
+      }
+
       const pc = this.player.body.getCenterPosition();
       this.particles.spawnConfetti(pc.x, pc.y + 2);
-      if (this.currentLevel.id === LEVELS.length) {
+      if (this.currentLevel.id >= 10) {
         this.particles.spawnFireworks(pc.x, pc.y + 2.5);
-        this.victoryCelebrationTimer = 1.4;
+        this.victoryCelebrationTimer = 1.2;
       }
       this.persistSave();
       this.pushSnapshot(true);
@@ -1613,7 +1871,14 @@ export class RagdollArchersEngine {
   }
 
   private stepSimulation(dt: number): void {
-    this.elapsed += dt;
+    // Slow-motion scaling for dramatic headshots & boss kills
+    let simDt = dt;
+    if (this.slowMoTimer > 0) {
+      this.slowMoTimer = Math.max(0, this.slowMoTimer - dt);
+      simDt = dt * 0.34;
+    }
+
+    this.elapsed += simDt;
 
     if (this.noticeTimer > 0) {
       this.noticeTimer -= dt;
@@ -1625,33 +1890,37 @@ export class RagdollArchersEngine {
       if (this.comboTimer <= 0) this.comboCount = 0;
     }
 
-    // Animate environment clouds, lava & flickering braziers
+    // Animate environment clouds, lava, floating rocks & flickering braziers
     if (this.env) {
       for (const cloud of this.env.clouds) {
-        cloud.position.x += (cloud.userData.speed as number) * dt;
+        cloud.position.x += (cloud.userData.speed as number) * simDt;
         if (cloud.position.x > 48) cloud.position.x = -48;
       }
       if (this.env.lavaMesh) {
         const m = this.env.lavaMesh.material as THREE.MeshStandardMaterial;
         if (m.map) {
-          m.map.offset.x += dt * 0.04;
-          m.map.offset.y += dt * 0.025;
+          m.map.offset.x += simDt * 0.04;
+          m.map.offset.y += simDt * 0.025;
         }
+      }
+      for (const fr of this.env.floatingRocks) {
+        fr.mesh.position.y = fr.baseY + Math.sin(this.elapsed * fr.speed + fr.phase) * 0.65;
+        fr.mesh.rotation.y += simDt * 0.28;
       }
       for (const f of this.env.flickerLights) {
         f.light.intensity = f.base + Math.sin(this.elapsed * 9 + f.phase) * 1.3;
       }
     }
 
-    this.particles.update(dt, this.elapsed);
+    this.particles.update(simDt, this.elapsed);
 
-    // Repeating fireworks celebration after conquering Level 10 Final Dragon Warrior!
-    if (this.phase === GamePhase.VICTORY && this.currentLevel.id === LEVELS.length) {
+    // Repeating fireworks celebration after conquering Level 10+ boss realms!
+    if (this.phase === GamePhase.VICTORY && this.currentLevel.id >= 10) {
       this.victoryCelebrationTimer -= dt;
       if (this.victoryCelebrationTimer <= 0) {
-        this.victoryCelebrationTimer = 2.1;
+        this.victoryCelebrationTimer = this.currentLevel.id === LEVELS.length ? 1.4 : 2.1;
         const pc = this.player ? this.player.body.getCenterPosition() : { x: 0, y: 2 };
-        this.particles.spawnFireworks(pc.x, pc.y + 2);
+        this.particles.spawnFireworks(pc.x + (Math.random() - 0.5) * 8, pc.y + 2 + Math.random() * 2);
       }
     }
 
@@ -1805,11 +2074,13 @@ export class RagdollArchersEngine {
         }
       }
 
-      // 3. Falling sky boulder hazards (Sky Battle)
+      // 3. Falling sky boulder hazards (Sky Battle & Explosive Boulders in Levels 11-12)
       if (this.currentLevel.hasFallingHazards) {
-        this.fallingSpawnTimer -= dt;
+        this.fallingSpawnTimer -= simDt;
         if (this.fallingSpawnTimer <= 0) {
-          this.fallingSpawnTimer = 2.3 + Math.random() * 1.4;
+          this.fallingSpawnTimer = this.currentLevel.explosiveBoulders
+            ? 1.9 + Math.random() * 1.3
+            : 2.3 + Math.random() * 1.4;
           const plat = this.activePlatforms[Math.floor(Math.random() * this.activePlatforms.length)];
           const sx = (plat ? plat.x : 0) + (Math.random() - 0.5) * 3.0;
           const mesh = new THREE.Mesh(this.boulderGeo, this.boulderMat);
@@ -1821,24 +2092,28 @@ export class RagdollArchersEngine {
 
         for (let hi = this.fallingHazards.length - 1; hi >= 0; hi--) {
           const h = this.fallingHazards[hi];
-          h.vy += GRAVITY * 0.55 * dt;
-          h.y += h.vy * dt;
+          h.vy += GRAVITY * 0.55 * simDt;
+          h.y += h.vy * simDt;
           h.mesh.position.set(h.x, h.y, 0);
-          h.mesh.rotation.x += dt * 3;
-          h.mesh.rotation.z += dt * 2.4;
+          h.mesh.rotation.x += simDt * 3;
+          h.mesh.rotation.z += simDt * 2.4;
 
           let remove = h.y < -20;
 
           if (!remove && this.player && !this.player.body.isRagdoll) {
             const pc = this.player.body.getCenterPosition();
             if (Math.hypot(pc.x - h.x, pc.y - h.y) < h.radius + 0.65) {
-              const dmg = this.player.takeDamage(15, 1.0);
-              this.player.body.applyImpulse(1, (pc.x >= h.x ? 1 : -1) * 14, -8, 0);
-              this.hitFlashKey++;
-              this.shakeIntensity = Math.max(this.shakeIntensity, 0.35);
-              this.sound.playExplosion();
-              this.spawnDamagePopup(pc.x, pc.y + 1.1, `-${dmg}`, '#ff9457', false, 'CRUSH!');
-              this.particles.spawnBurst(h.x, h.y, 0, 0x8f877b, 12, 6, 0.16);
+              if (this.currentLevel.explosiveBoulders) {
+                this.triggerExplosion(h.x, h.y, 2.8, 16, 16, 'enemy');
+              } else {
+                const dmg = this.player.takeDamage(15, 1.0);
+                this.player.body.applyImpulse(1, (pc.x >= h.x ? 1 : -1) * 14, -8, 0);
+                this.hitFlashKey++;
+                this.shakeIntensity = Math.max(this.shakeIntensity, 0.35);
+                this.sound.playExplosion();
+                this.spawnDamagePopup(pc.x, pc.y + 1.1, `-${dmg}`, '#ff9457', false, 'CRUSH!');
+                this.particles.spawnBurst(h.x, h.y, 0, 0x8f877b, 12, 6, 0.16);
+              }
               remove = true;
             }
           }
@@ -1848,11 +2123,15 @@ export class RagdollArchersEngine {
               if (!en.alive) continue;
               const ec = en.body.getCenterPosition();
               if (Math.hypot(ec.x - h.x, ec.y - h.y) < h.radius + 0.7) {
-                const res = en.takeDamage(28, 1.0, 10);
-                en.body.applyImpulse(1, (ec.x >= h.x ? 1 : -1) * 12, -9, 0);
-                this.particles.spawnBurst(h.x, h.y, 0, 0x8f877b, 12, 6, 0.16);
-                this.spawnDamagePopup(ec.x, ec.y + 1.1, `${res.dmg}`, '#e8c488', false);
-                if (res.killed) this.handleEnemyKilled(en, 0, -1, 18, false);
+                if (this.currentLevel.explosiveBoulders) {
+                  this.triggerExplosion(h.x, h.y, 2.8, 22, 14, 'enemy');
+                } else {
+                  const res = en.takeDamage(28, 1.0, 10);
+                  en.body.applyImpulse(1, (ec.x >= h.x ? 1 : -1) * 12, -9, 0);
+                  this.particles.spawnBurst(h.x, h.y, 0, 0x8f877b, 12, 6, 0.16);
+                  this.spawnDamagePopup(ec.x, ec.y + 1.1, `${res.dmg}`, '#e8c488', false);
+                  if (res.killed) this.handleEnemyKilled(en, 0, -1, 18, false);
+                }
                 remove = true;
                 break;
               }
@@ -1862,8 +2141,12 @@ export class RagdollArchersEngine {
           if (!remove) {
             for (const p of this.activePlatforms) {
               if (h.x >= p.x - p.width * 0.5 && h.x <= p.x + p.width * 0.5 && h.y <= p.y + p.height * 0.5 + h.radius * 0.6 && h.y >= p.y - 1.5) {
-                this.particles.spawnBurst(h.x, h.y, 0, 0xa89f92, 10, 5.5, 0.14);
-                this.sound.playSurfaceHit();
+                if (this.currentLevel.explosiveBoulders) {
+                  this.triggerExplosion(h.x, h.y, 2.8, 16, 16, 'enemy');
+                } else {
+                  this.particles.spawnBurst(h.x, h.y, 0, 0xa89f92, 10, 5.5, 0.14);
+                  this.sound.playSurfaceHit();
+                }
                 remove = true;
                 break;
               }
@@ -1874,6 +2157,90 @@ export class RagdollArchersEngine {
             this.scene.remove(h.mesh);
             this.fallingHazards.splice(hi, 1);
           }
+        }
+      }
+
+      // 3b. Wave transition spawner (Levels 11 & 12 multi-wave encounters)
+      if (this.waveTransitionTimer > 0 && this.currentLevel.waves) {
+        this.waveTransitionTimer -= dt;
+        if (this.waveTransitionTimer <= 0) {
+          this.waveTransitionTimer = 0;
+          const nextWave = this.currentLevel.waves[this.currentWaveIndex];
+          if (nextWave) {
+            for (const old of this.enemies) {
+              this.scene.remove(old.visual.group);
+              old.dispose();
+            }
+            this.enemies = [];
+            for (const eDef of nextWave.enemies) {
+              const en = new EnemyAI(eDef, this.textures.contactShadow);
+              this.enemies.push(en);
+              this.scene.add(en.visual.group);
+              const c = en.body.getCenterPosition();
+              this.particles.spawnBurst(c.x, c.y, 0, eDef.type === EnemyType.BOSS ? 0xf59e0b : 0xa855f7, 16, 8, 0.2, -5, 0.65);
+            }
+            if (nextWave.enemies.some((e) => e.type === EnemyType.BOSS)) {
+              this.sound.playBossRoar();
+              this.shakeIntensity = Math.max(this.shakeIntensity, 0.65);
+              this.lightningFlashKey++;
+            }
+            this.showNotice(nextWave.name);
+            this.pushSnapshot(true);
+          }
+        }
+      }
+
+      // 3c. Lingering poison clouds (AoE DoT ticks)
+      for (let pi = this.poisonClouds.length - 1; pi >= 0; pi--) {
+        const cloud = this.poisonClouds[pi];
+        cloud.life -= simDt;
+        cloud.tickTimer -= simDt;
+        if (Math.random() < 0.35) {
+          this.particles.spawnBurst(
+            cloud.x + (Math.random() - 0.5) * 2.4,
+            cloud.y + (Math.random() - 0.5) * 1.1,
+            0,
+            0x84cc16,
+            1,
+            1.6,
+            0.26,
+            1.2,
+            0.7
+          );
+        }
+        if (cloud.tickTimer <= 0) {
+          cloud.tickTimer = 0.6;
+          for (const en of this.enemies) {
+            if (!en.alive) continue;
+            const ec = en.body.getCenterPosition();
+            if (Math.hypot(ec.x - cloud.x, ec.y - cloud.y) <= 2.9) {
+              const res = en.takeDamage(9, 1.0, 2);
+              en.poisonTimer = Math.max(en.poisonTimer, 2.5);
+              if (res.dmg > 0) {
+                this.spawnDamagePopup(ec.x, ec.y + 0.9, `${res.dmg}`, '#a3e635', false, 'TOXIN');
+              }
+              if (res.killed) this.handleEnemyKilled(en, 0, 0.4, 8, false);
+            }
+          }
+        }
+        if (cloud.life <= 0) {
+          this.poisonClouds.splice(pi, 1);
+        }
+      }
+
+      // 3d. Apocalypse lightning storm bolts (Level 12)
+      if (this.currentLevel.hasLightningStorm) {
+        this.lightningTimer -= simDt;
+        if (this.lightningTimer <= 0) {
+          this.lightningTimer = 3.2 + Math.random() * 2.8;
+          const strikeX = (Math.random() - 0.5) * 20;
+          const topY = 17;
+          const endY = -2;
+          this.particles.spawnLightningBolt(strikeX + (Math.random() - 0.5) * 2.2, topY, strikeX, endY, Math.random() < 0.45 ? 0xe879f9 : 0x7ef7ff);
+          this.particles.spawnBurst(strikeX, endY + 2, 0, 0xc4b5fd, 10, 6, 0.16, -8, 0.45);
+          this.lightningFlashKey++;
+          this.shakeIntensity = Math.max(this.shakeIntensity, 0.24);
+          this.sound.playElectric();
         }
       }
 
@@ -1933,23 +2300,46 @@ export class RagdollArchersEngine {
         const jumpReq = Boolean(this.keys['Space'] || this.keys['KeyW'] || this.keys['ArrowUp'] || this.mobileJumpPending);
         this.mobileJumpPending = false;
 
-        const jumped = this.player.update(dt, this.activePlatforms, moveDir, jumpReq);
+        const jumped = this.player.update(simDt, this.activePlatforms, moveDir, jumpReq);
         if (jumped) this.sound.playJump();
+
+        // Keep player safely inside outer arena X walls so steering back to dodge never drops off-screen
+        if (this.activePlatforms.length > 0 && !this.player.body.isRagdoll) {
+          let minArenaX = Infinity;
+          let maxArenaX = -Infinity;
+          for (const p of this.activePlatforms) {
+            minArenaX = Math.min(minArenaX, p.x - p.width * 0.5);
+            maxArenaX = Math.max(maxArenaX, p.x + p.width * 0.5);
+          }
+          const leftWall = minArenaX + 0.45;
+          const rightWall = maxArenaX - 0.45;
+          if (this.player.body.rootX < leftWall) {
+            this.player.body.rootX = leftWall;
+            if (this.player.body.rootVx < 0) this.player.body.rootVx = 0;
+          } else if (this.player.body.rootX > rightWall) {
+            this.player.body.rootX = rightWall;
+            if (this.player.body.rootVx > 0) this.player.body.rootVx = 0;
+          }
+        }
 
         if (this.player.isDrawing) {
           this.sound.playBowDraw(this.player.drawCharge);
         }
       } else {
         // Menu/Victory/Defeat idle pose
-        this.player.update(dt, this.activePlatforms, 0, false);
+        this.player.update(simDt, this.activePlatforms, 0, false);
       }
     }
 
-    // Update enemies
+    // Update enemies (hold enemy attacks during brief battle-start grace window)
+    if (this.spawnGraceTimer > 0 && this.phase === GamePhase.PLAYING) {
+      this.spawnGraceTimer = Math.max(0, this.spawnGraceTimer - dt);
+    }
     const playerPos = this.player ? this.player.body.getCenterPosition() : { x: -7, y: 1.5 };
-    const allowAttack = this.phase === GamePhase.PLAYING;
+    const allowAttack = this.phase === GamePhase.PLAYING && this.spawnGraceTimer <= 0;
+    const spawnedMinions: EnemyAI[] = [];
     for (const en of this.enemies) {
-      const res = en.update(dt, this.activePlatforms, playerPos, allowAttack);
+      const res = en.update(simDt, this.activePlatforms, playerPos, allowAttack);
       if (res.fellOff && !en.countedDead) {
         this.handleEnemyKilled(en, 0, -1, 10, false);
         this.spawnDamagePopup(en.body.rootX, -6, 'RING OUT!', '#ffcf5c', true);
@@ -1966,15 +2356,81 @@ export class RagdollArchersEngine {
         this.shakeIntensity = Math.max(this.shakeIntensity, 0.7);
         const bc = en.body.getCenterPosition();
         this.particles.spawnExplosion(bc.x, bc.y, 0, 3.2);
-        this.showNotice(en.bossPhase === 3 ? `${en.name} unleashes FULL WRATH!` : `${en.name} enters Phase II!`);
+        this.showNotice(
+          en.bossPhase === 4
+            ? `${en.name} enters FINAL PHASE IV!`
+            : en.bossPhase === 3
+              ? `${en.name} unleashes FULL WRATH!`
+              : `${en.name} enters Phase II!`
+        );
+      }
+      if (res.summonTriggered) {
+        const pIdx1 = Math.min(1, Math.max(0, this.activePlatforms.length - 1));
+        const pIdx2 = Math.min(2, Math.max(0, this.activePlatforms.length - 1));
+        const p1 = this.activePlatforms[pIdx1];
+        const p2 = this.activePlatforms[pIdx2];
+        const kind = res.summonKind ?? 'apocalypse';
+        const burstColor =
+          kind === 'undead' ? 0x4ade80 : kind === 'imperial' ? 0xffd700 : kind === 'demon' ? 0xff5a26 : 0xc084fc;
+        const summonDefs =
+          kind === 'undead'
+            ? [
+                { type: EnemyType.ARMORED, name: 'Risen Warrior', x: p1 ? p1.x : 4, y: p1 ? p1.y + p1.height * 0.5 + 1.0 : 2, platformIndex: pIdx1, aggression: 1.32, armorColorOverride: 0x3f4e48, accentColorOverride: 0x86efac },
+                { type: EnemyType.BASIC, name: 'Plague Archer', x: p2 ? p2.x : 7, y: p2 ? p2.y + p2.height * 0.5 + 1.0 : 3, platformIndex: pIdx2, arrowOverride: ArrowType.POISON, aggression: 1.35, armorColorOverride: 0x365314, accentColorOverride: 0xa3e635 },
+              ]
+            : kind === 'demon'
+              ? [
+                  { type: EnemyType.ARMORED, name: 'Hellspawn Guard', x: p1 ? p1.x : 4, y: p1 ? p1.y + p1.height * 0.5 + 1.0 : 2, platformIndex: pIdx1, arrowOverride: ArrowType.FIRE, aggression: 1.44, armorColorOverride: 0x7f1d1d, accentColorOverride: 0xff5a26 },
+                  { type: EnemyType.EXPLOSIVE, name: 'Infernal Imp', x: p2 ? p2.x : 7, y: p2 ? p2.y + p2.height * 0.5 + 1.0 : 3, platformIndex: pIdx2, aggression: 1.45, armorColorOverride: 0x450a0a, accentColorOverride: 0xfb923c },
+                ]
+              : kind === 'imperial'
+                ? [
+                    { type: EnemyType.ELITE, name: 'Royal Guard', x: p1 ? p1.x : 4, y: p1 ? p1.y + p1.height * 0.5 + 1.0 : 2, platformIndex: pIdx1, arrowOverride: ArrowType.ELECTRIC, aggression: 1.52, armorColorOverride: 0x14110f, accentColorOverride: 0xffd700 },
+                    { type: EnemyType.EXPLOSIVE, name: 'Imperial Bomber', x: p2 ? p2.x : 7, y: p2 ? p2.y + p2.height * 0.5 + 1.0 : 3, platformIndex: pIdx2, aggression: 1.5, armorColorOverride: 0x450a0a, accentColorOverride: 0xffd700 },
+                  ]
+                : [
+                    { type: EnemyType.FAST, name: 'Ash Striker', x: p1 ? p1.x : 4, y: p1 ? p1.y + p1.height * 0.5 + 1.0 : 2, platformIndex: pIdx1, aggression: 1.4 },
+                    { type: EnemyType.EXPLOSIVE, name: 'Cinder Bomber', x: p2 ? p2.x : 7, y: p2 ? p2.y + p2.height * 0.5 + 1.0 : 3, platformIndex: pIdx2, aggression: 1.4 },
+                  ];
+        for (const sd of summonDefs) {
+          const minion = new EnemyAI(sd, this.textures.contactShadow);
+          spawnedMinions.push(minion);
+          this.scene.add(minion.visual.group);
+          this.particles.spawnBurst(sd.x, sd.y, 0, burstColor, 16, 7.5, 0.22, -4, 0.6);
+        }
+        this.sound.playBossRoar();
+        this.lightningFlashKey++;
+        this.showNotice(`${en.name} summons reinforcements!`);
+      }
+      if (res.groundSlamTriggered) {
+        const bc = en.body.getCenterPosition();
+        this.particles.spawnExplosion(bc.x, bc.y - 0.8, 0, 4.2);
+        this.particles.spawnLightningBolt(bc.x, bc.y + 10, bc.x, bc.y - 0.8, 0xf97316);
+        this.shakeIntensity = Math.max(this.shakeIntensity, 0.85);
+        this.sound.playExplosion();
+        this.sound.playBossRoar();
+        if (this.player && !this.player.body.isRagdoll) {
+          const pc = this.player.body.getCenterPosition();
+          const dist = Math.hypot(pc.x - bc.x, pc.y - bc.y);
+          if (dist < 10.5 || this.player.body.grounded) {
+            const dmg = this.player.takeDamage(dist < 7 ? 20 : 11, 1.0);
+            const pushDir = pc.x < bc.x ? -1 : 1;
+            this.player.body.applyImpulse(1, pushDir * 22, 11, 0);
+            this.hitFlashKey++;
+            this.spawnDamagePopup(pc.x, pc.y + 1.2, `-${dmg}`, '#f97316', true, 'SHOCKWAVE!');
+          }
+        }
       }
       for (const s of res.shots) {
         this.spawnProjectile(s.x, s.y, s.vx, s.vy, 'enemy', s.arrowType, s.damage, s.isBoss ? 18 : 13);
         this.sound.playBowShoot(0.75);
       }
     }
+    if (spawnedMinions.length > 0) {
+      this.enemies.push(...spawnedMinions);
+    }
 
-    this.updateArrows(dt);
+    this.updateArrows(simDt);
     this.updateTrajectoryArc();
     this.checkMatchState();
     this.updateCamera(dt);
@@ -2068,11 +2524,24 @@ export class RagdollArchersEngine {
 
     // Project living enemy health tags to screen coordinates
     const enemyTags: EnemyHealthTag[] = [];
+    const bosses: BossHudEntry[] = [];
     let boss: EnemyAI | null = null;
     if (this.phase === GamePhase.PLAYING) {
       for (const en of this.enemies) {
         if (!en.alive) continue;
-        if (en.type === 'boss') boss = en;
+        if (en.type === 'boss') {
+          boss = en;
+          bosses.push({
+            id: en.id,
+            name: en.name,
+            hp: Math.ceil(en.hp),
+            maxHp: en.maxHp,
+            phase: en.bossPhase,
+            shieldActive: en.shieldActive,
+            invulnerable: en.invulnerable,
+            variant: en.bossVariant,
+          });
+        }
         const h = en.body.getHeadPosition();
         this._vec3.set(h.x, h.y + 0.65 * en.body.scale, h.z).project(this.camera);
         if (this._vec3.z < 1) {
@@ -2088,10 +2557,15 @@ export class RagdollArchersEngine {
             burning: en.burnTimer > 0,
             poisoned: en.poisonTimer > 0,
             shocked: en.shockTimer > 0,
+            shielded: en.shieldActive || en.invulnerable,
           });
         }
       }
     }
+
+    const activeWave = this.currentLevel.waves?.[this.currentWaveIndex];
+    const totalWaves = this.currentLevel.waves?.length ?? 1;
+    const unlockedTitles = this.saveData.unlockedTitles ?? [];
 
     this.onSnapshot({
       phase: this.phase,
@@ -2118,8 +2592,13 @@ export class RagdollArchersEngine {
       levelCoinsEarned: this.levelCoinsEarned,
       levelSkullsEarned: this.levelSkullsEarned,
       newlyUnlockedArrow: this.newlyUnlockedArrow,
+      newlyUnlockedArrows: [...this.newlyUnlockedArrows],
+      newlyUnlockedTitle: this.newlyUnlockedTitle,
       enemiesRemaining: this.enemies.filter((e) => e.alive).length,
       totalEnemies: this.enemies.length,
+      currentWave: this.currentWaveIndex + 1,
+      totalWaves,
+      waveLabel: activeWave ? activeWave.name : null,
       headshots: this.headshots,
       arrowsFired: this.arrowsFired,
       arrowsHit: this.arrowsHit,
@@ -2129,6 +2608,10 @@ export class RagdollArchersEngine {
       bossHp: boss ? Math.ceil(boss.hp) : 0,
       bossMaxHp: boss ? boss.maxHp : 1,
       bossPhase: boss ? boss.bossPhase : 1,
+      bossShieldActive: boss ? boss.shieldActive : false,
+      bossInvulnerable: boss ? boss.invulnerable : false,
+      bossVariant: boss ? boss.bossVariant : null,
+      bosses,
       muted: this.sound.isMuted(),
       showTrajectory: this.saveData.showTrajectory,
       sfxVolume: this.saveData.sfxVolume,
@@ -2138,17 +2621,22 @@ export class RagdollArchersEngine {
       controlSensitivity: this.saveData.controlSensitivity,
       mobileControlsMode: this.saveData.mobileControlsMode,
       playerName: this.saveData.playerName,
+      playerTitle: unlockedTitles.length > 0 ? unlockedTitles[unlockedTitles.length - 1] : null,
       playerLevel: computeLevelFromXp(this.saveData.xp).level,
       playerXp: computeLevelFromXp(this.saveData.xp).currentXp,
       playerXpNext: computeLevelFromXp(this.saveData.xp).nextXp,
       canClaimDaily: this.saveData.lastDailyClaim !== todayKey(),
       dailyStreak: this.saveData.dailyStreak,
       hitFlashKey: this.hitFlashKey,
+      critFlashKey: this.critFlashKey,
+      lightningFlashKey: this.lightningFlashKey,
+      slowMoActive: this.slowMoTimer > 0,
       floatingDamages: this.floatingDamages.map((fd) => fd.data),
       enemyTags,
       saveData: {
         ...this.saveData,
         unlockedArrows: [...this.saveData.unlockedArrows],
+        unlockedTitles: [...unlockedTitles],
         upgrades: { ...this.saveData.upgrades },
         ammo: { ...this.saveData.ammo },
         completedLevels: { ...this.saveData.completedLevels },
@@ -2211,6 +2699,7 @@ export class RagdollArchersEngine {
     window.removeEventListener('resize', this.handleResize);
     window.removeEventListener('keydown', this.handleKeyDown);
     window.removeEventListener('keyup', this.handleKeyUp);
+    window.removeEventListener('blur', this.handleWindowBlur);
     window.removeEventListener('pointermove', this.handlePointerMove);
     window.removeEventListener('pointerup', this.handlePointerUp);
     window.removeEventListener('pointercancel', this.handlePointerUp);

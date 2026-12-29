@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Coins,
   Crown,
+  FastForward,
   Flame,
   Gauge,
   Gift,
@@ -14,6 +15,7 @@ import {
   Maximize2,
   Minimize2,
   Music,
+  Navigation,
   Package,
   Play,
   RotateCcw,
@@ -87,6 +89,16 @@ const THUMB_BY_BIOME: Record<string, string> = {
   lava: thumbLavaDragon,
   titan: thumbLavaDragon,
   towers: thumbCastleDark,
+  hellfire: thumbLavaDragon,
+  apocalypse: thumbLavaDragon,
+  cursed_forest: thumbTrainingForest,
+  lost_kingdom: thumbDesertTemple,
+  ice_dragon: thumbFrozenSky,
+  robot: thumbCastleDark,
+  demon: thumbLavaDragon,
+  titan_war: thumbCastleDark,
+  sky_apocalypse: thumbFrozenSky,
+  emperor: thumbLavaDragon,
 };
 
 const THUMB_FILTER_BY_LEVEL: Record<number, string> = {
@@ -100,6 +112,16 @@ const THUMB_FILTER_BY_LEVEL: Record<number, string> = {
   8: 'brightness(0.96) contrast(1.08) saturate(1.25)',
   9: 'brightness(0.84) contrast(1.16) hue-rotate(-18deg)',
   10: 'brightness(1.06) contrast(1.12) saturate(1.3)',
+  11: 'brightness(0.95) contrast(1.22) saturate(1.65) hue-rotate(-12deg)',
+  12: 'brightness(0.82) contrast(1.34) saturate(1.55) hue-rotate(-42deg)',
+  13: 'brightness(0.76) contrast(1.22) saturate(1.25) hue-rotate(55deg)',
+  14: 'brightness(0.94) contrast(1.15) saturate(1.35) hue-rotate(145deg)',
+  15: 'brightness(1.08) contrast(1.18) saturate(1.42) hue-rotate(-15deg)',
+  16: 'brightness(0.88) contrast(1.32) saturate(1.65) hue-rotate(135deg)',
+  17: 'brightness(0.86) contrast(1.35) saturate(1.8) hue-rotate(-24deg)',
+  18: 'brightness(0.82) contrast(1.28) saturate(0.85) sepia(0.28)',
+  19: 'brightness(0.96) contrast(1.28) saturate(1.45) hue-rotate(28deg)',
+  20: 'brightness(0.92) contrast(1.42) saturate(1.58) sepia(0.32)',
 };
 
 const BOW_DISPLAY_NAMES: Record<ArrowType, string> = {
@@ -110,7 +132,13 @@ const BOW_DISPLAY_NAMES: Record<ArrowType, string> = {
   [ArrowType.EXPLOSIVE]: 'Explosive Bow',
   [ArrowType.POISON]: 'Poison Bow',
   [ArrowType.HEAVY]: 'Heavy Bow',
+  [ArrowType.DOUBLE]: 'Double Arrow Bow',
   [ArrowType.TRIPLE]: 'Triple Arrow',
+  [ArrowType.FIVE_SPREAD]: 'Five-Spread Phoenix',
+  [ArrowType.RAPID]: 'Rapid Fire Bow',
+  [ArrowType.PIERCING]: 'Piercing Lance',
+  [ArrowType.HOMING]: 'Homing Soul Bow',
+  [ArrowType.EMPEROR]: 'Legendary Emperor Bow',
 };
 
 const UPGRADE_META: Array<{
@@ -201,6 +229,18 @@ function renderArrowGlyph(type: ArrowType) {
       return <Skull className="w-4 h-4 text-lime-400" />;
     case ArrowType.HEAVY:
       return <Hammer className="w-4 h-4 text-stone-300" />;
+    case ArrowType.DOUBLE:
+      return <Target className="w-4 h-4 text-amber-200" />;
+    case ArrowType.FIVE_SPREAD:
+      return <Crown className="w-4 h-4 text-rose-300" />;
+    case ArrowType.RAPID:
+      return <FastForward className="w-4 h-4 text-yellow-300" />;
+    case ArrowType.PIERCING:
+      return <Navigation className="w-4 h-4 text-sky-400 rotate-45" />;
+    case ArrowType.HOMING:
+      return <Sparkles className="w-4 h-4 text-fuchsia-300" />;
+    case ArrowType.EMPEROR:
+      return <Crown className="w-4 h-4 text-amber-300 drop-shadow-[0_0_6px_rgba(255,215,0,0.85)]" />;
     default:
       return <Sparkles className="w-4 h-4 text-amber-300" />;
   }
@@ -397,7 +437,7 @@ export const OverlayMenus: React.FC<OverlayMenusProps> = ({
         className="absolute inset-0 z-20 flex flex-col p-3.5 sm:p-6"
         style={{ background: 'rgba(8, 6, 5, 0.88)' }}
       >
-        <div className="max-w-6xl w-full mx-auto mb-3">
+        <div className="max-w-7xl w-full mx-auto mb-3">
           <TopProfileBar
             snap={snap}
             onOpenSettings={() => {
@@ -409,7 +449,7 @@ export const OverlayMenus: React.FC<OverlayMenusProps> = ({
           />
         </div>
 
-        <div className="flex items-center justify-between gap-3 max-w-6xl w-full mx-auto mb-3">
+        <div className="flex items-center justify-between gap-3 max-w-7xl w-full mx-auto mb-3">
           <button
             type="button"
             onClick={() => onSetPhase(GamePhase.MENU)}
@@ -430,13 +470,23 @@ export const OverlayMenus: React.FC<OverlayMenusProps> = ({
           </div>
         </div>
 
-        <div className="ornament-rule max-w-6xl w-full mx-auto mb-4" />
+        <div className="ornament-rule max-w-7xl w-full mx-auto mb-4" />
 
-        <div className="game-scroll flex-1 overflow-y-auto max-w-6xl w-full mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 pb-6 pr-1">
+        <div className="game-scroll flex-1 overflow-y-auto max-w-7xl w-full mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-3.5 pb-6 pr-1">
           {LEVELS.map((lvl) => {
             const unlocked = lvl.id <= snap.saveData.unlockedLevel;
             const prog = snap.saveData.completedLevels[lvl.id];
-            const isBoss = lvl.enemies.some((e) => e.type === 'boss');
+            const waveEnemies = lvl.waves
+              ? lvl.waves.flatMap((w) => w.enemies)
+              : lvl.enemies;
+            const bossEnemies = waveEnemies.filter((e) => e.type === 'boss');
+            const bossEnemy = bossEnemies[0];
+            const isBoss = bossEnemies.length > 0;
+            const isDualBoss = bossEnemies.length > 1;
+            const isUltimate = lvl.difficulty === 'Ultimate';
+            const isNightmare = lvl.difficulty === 'Nightmare';
+            const isApocalypse = lvl.difficulty === 'Apocalypse';
+            const isExtreme = lvl.difficulty === 'Extreme';
             const thumb = THUMB_BY_BIOME[lvl.biome] ?? THUMB_BY_BIOME.training;
 
             return (
@@ -445,9 +495,17 @@ export const OverlayMenus: React.FC<OverlayMenusProps> = ({
                 type="button"
                 disabled={!unlocked}
                 onClick={() => onStartLevel(lvl.id)}
-                className={`level-card-3d relative rounded-xl border text-left flex flex-col overflow-hidden min-h-[228px] ${
+                className={`level-card-3d relative rounded-xl border text-left flex flex-col overflow-hidden min-h-[234px] ${
                   unlocked
-                    ? 'border-amber-300/40 bg-stone-950/90 hover:border-amber-200 cursor-pointer'
+                    ? isUltimate
+                      ? 'border-amber-300/85 bg-stone-950/95 hover:border-amber-200 shadow-[0_0_26px_rgba(255,215,0,0.28)] cursor-pointer'
+                      : isNightmare
+                        ? 'border-rose-400/65 bg-stone-950/95 hover:border-rose-300 shadow-[0_0_22px_rgba(244,63,94,0.22)] cursor-pointer'
+                        : isApocalypse
+                          ? 'border-fuchsia-400/65 bg-stone-950/95 hover:border-fuchsia-300 shadow-[0_0_24px_rgba(192,132,252,0.2)] cursor-pointer'
+                          : isExtreme
+                            ? 'border-orange-500/65 bg-stone-950/95 hover:border-orange-300 shadow-[0_0_20px_rgba(249,115,22,0.2)] cursor-pointer'
+                            : 'border-amber-300/40 bg-stone-950/90 hover:border-amber-200 cursor-pointer'
                     : 'border-stone-800/80 bg-stone-950/85 opacity-60 cursor-not-allowed'
                 }`}
               >
@@ -471,7 +529,27 @@ export const OverlayMenus: React.FC<OverlayMenusProps> = ({
                     #{lvl.id}
                   </div>
                   <div className="absolute top-2 right-2 text-[10px] font-bold uppercase tracking-wider drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)]">
-                    {isBoss ? (
+                    {isUltimate ? (
+                      <span className="inline-flex items-center gap-1 text-amber-300">
+                        <Crown className="w-3 h-3 text-amber-300" />
+                        Ultimate
+                      </span>
+                    ) : isNightmare ? (
+                      <span className="inline-flex items-center gap-1 text-rose-300">
+                        <Skull className="w-3 h-3 text-rose-400" />
+                        Nightmare
+                      </span>
+                    ) : isApocalypse ? (
+                      <span className="inline-flex items-center gap-1 text-fuchsia-300">
+                        <Crown className="w-3 h-3 text-fuchsia-400" />
+                        Apocalypse
+                      </span>
+                    ) : isExtreme ? (
+                      <span className="inline-flex items-center gap-1 text-orange-300">
+                        <Flame className="w-3 h-3 text-orange-400" />
+                        Extreme
+                      </span>
+                    ) : isBoss ? (
                       <span className="inline-flex items-center gap-1 text-orange-300">
                         <Crown className="w-3 h-3 text-amber-400" />
                         Boss
@@ -490,12 +568,26 @@ export const OverlayMenus: React.FC<OverlayMenusProps> = ({
                 {/* Card Body */}
                 <div className="flex-1 p-3 flex flex-col justify-between">
                   <div>
-                    <div className="font-display font-bold text-sm text-amber-100 leading-snug">
+                    <div
+                      className={`font-display font-bold text-sm leading-snug ${
+                        isUltimate
+                          ? 'text-amber-300'
+                          : isNightmare
+                            ? 'text-rose-200'
+                            : isApocalypse
+                              ? 'text-fuchsia-200'
+                              : isExtreme
+                                ? 'text-orange-200'
+                                : 'text-amber-100'
+                      }`}
+                    >
                       {lvl.name}
                     </div>
                     <div className="text-[11px] text-stone-300/85 mt-1 leading-snug">
-                      {lvl.enemies.length} {lvl.enemies.length === 1 ? 'Enemy' : 'Enemies'} ·{' '}
-                      {lvl.enemies[0]?.name ?? 'Archer'}
+                      {lvl.waves
+                        ? `${lvl.waves.length} Waves · ${waveEnemies.length} Foes`
+                        : `${waveEnemies.length} ${waveEnemies.length === 1 ? 'Enemy' : 'Enemies'}`}{' '}
+                      · {isDualBoss ? 'Twin Titans' : bossEnemy?.name ?? waveEnemies[0]?.name ?? 'Archer'}
                     </div>
                   </div>
 
@@ -605,8 +697,9 @@ export const OverlayMenus: React.FC<OverlayMenusProps> = ({
                       {unlocked ? renderArrowGlyph(type) : <Lock className="w-4 h-4 text-stone-500" />}
                     </div>
                     <div className="min-w-0">
-                      <div className="font-display font-bold text-sm text-amber-100 truncate">
-                        {BOW_DISPLAY_NAMES[type]}
+                      <div className="font-display font-bold text-sm text-amber-100 truncate flex items-center gap-1.5">
+                        <span className="truncate">{BOW_DISPLAY_NAMES[type]}</span>
+                        {s.legendary && <Crown className="w-3 h-3 text-fuchsia-300 shrink-0" />}
                       </div>
                       <div className="text-[11px] text-stone-400 truncate">
                         {unlocked
@@ -631,8 +724,12 @@ export const OverlayMenus: React.FC<OverlayMenusProps> = ({
           <div className="lg:col-span-7 panel-obsidian panel-enter rounded-2xl p-5 flex flex-col justify-between gap-4">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <div className="text-[10px] tracking-[0.26em] uppercase text-amber-300 font-semibold">
-                  3D Weapon Inspection
+                <div className="text-[10px] tracking-[0.26em] uppercase font-semibold flex items-center gap-1.5" style={{ color: spec.legendary ? '#e879f9' : '#fcd34d' }}>
+                  <span>{spec.legendary ? 'Legendary Weapon' : '3D Weapon Inspection'}</span>
+                  {spec.shotCount && spec.shotCount > 1 && <span>· {spec.shotCount}× Volley</span>}
+                  {spec.pierces && <span>· Armor Piercing</span>}
+                  {spec.homing && <span>· Homing</span>}
+                  {spec.rapid && <span>· Rapid Draw</span>}
                 </div>
                 <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-amber-100 mt-0.5">
                   {BOW_DISPLAY_NAMES[selectedArmoryType]}
@@ -1262,6 +1359,9 @@ export const OverlayMenus: React.FC<OverlayMenusProps> = ({
   }
 
   // ===== VICTORY / DEFEAT =====
+  if (snap.phase !== GamePhase.VICTORY && snap.phase !== GamePhase.DEFEAT) {
+    return null;
+  }
   const isVictory = snap.phase === GamePhase.VICTORY;
   const accuracy = snap.arrowsFired > 0 ? Math.round((snap.arrowsHit / snap.arrowsFired) * 100) : 0;
   const isFinalLevel = snap.levelId >= LEVELS.length;
@@ -1312,8 +1412,32 @@ export const OverlayMenus: React.FC<OverlayMenusProps> = ({
         </h2>
 
         {isVictory && isFinalLevel && (
+          <p className="mt-1.5 text-xs text-amber-200 font-semibold">
+            The Ultimate Emperor has fallen! All 20 realms are liberated!
+          </p>
+        )}
+
+        {isVictory && snap.levelId === 10 && (
           <p className="mt-1.5 text-xs text-amber-200">
-            Dragon Warrior Ignis has fallen. All 10 realms are liberated!
+            Dragon Warrior Ignis has fallen! Enter the HELLFIRE WAR in Stage 11!
+          </p>
+        )}
+
+        {isVictory && snap.levelId === 11 && (
+          <p className="mt-1.5 text-xs text-orange-200">
+            The Hellfire Overlord is defeated! Prepare for the APOCALYPSE FINAL WAR!
+          </p>
+        )}
+
+        {isVictory && snap.levelId === 12 && (
+          <p className="mt-1.5 text-xs text-fuchsia-200">
+            Apocalypse Warlord has fallen! Enter the CURSED FOREST in Stage 13!
+          </p>
+        )}
+
+        {isVictory && snap.levelId === 19 && (
+          <p className="mt-1.5 text-xs text-sky-200">
+            Sky Dragon Emperor defeated! Face THE ULTIMATE EMPEROR in Stage 20!
           </p>
         )}
 
@@ -1332,10 +1456,32 @@ export const OverlayMenus: React.FC<OverlayMenusProps> = ({
           </div>
         )}
 
-        {isVictory && snap.newlyUnlockedArrow && (
-          <div className="mb-4 px-3.5 py-2.5 rounded-xl border border-amber-300/45 bg-amber-500/15 flex items-center justify-center gap-2 text-xs text-amber-100 font-semibold">
-            {renderArrowGlyph(snap.newlyUnlockedArrow)}
-            <span>Unlocked: {ARROW_SPECS[snap.newlyUnlockedArrow].label} (+5)</span>
+        {isVictory && snap.newlyUnlockedTitle && (
+          <div
+            className={`mb-3 px-3.5 py-2 rounded-xl border flex items-center justify-center gap-2 text-xs font-display font-bold tracking-wider uppercase ${
+              isFinalLevel
+                ? 'border-amber-300/80 bg-amber-500/20 text-amber-100 shadow-[0_0_20px_rgba(255,215,0,0.22)]'
+                : 'border-fuchsia-400/60 bg-fuchsia-500/20 text-fuchsia-100'
+            }`}
+          >
+            <Crown className={`w-4 h-4 ${isFinalLevel ? 'text-amber-300' : 'text-fuchsia-300'}`} />
+            <span>Title Unlocked: {snap.newlyUnlockedTitle}</span>
+          </div>
+        )}
+
+        {isVictory && snap.newlyUnlockedArrows.length > 0 && (
+          <div className="mb-4 px-3.5 py-2.5 rounded-xl border border-amber-300/45 bg-amber-500/15 flex flex-col items-center justify-center gap-1.5 text-xs text-amber-100 font-semibold">
+            <div className="text-[10px] uppercase tracking-widest text-amber-300">
+              {snap.newlyUnlockedArrows.length > 1 ? 'Legendary Arsenal Unlocked' : 'New Weapon Unlocked'}
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+              {snap.newlyUnlockedArrows.map((arrowType) => (
+                <span key={arrowType} className="inline-flex items-center gap-1.5">
+                  {renderArrowGlyph(arrowType)}
+                  <span>{ARROW_SPECS[arrowType].label} (+6)</span>
+                </span>
+              ))}
+            </div>
           </div>
         )}
 

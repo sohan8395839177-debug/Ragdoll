@@ -18,6 +18,12 @@ export interface ArrowSpec {
   unlockSkulls: number; // early unlock cost in Skulls (also unlocked via level reward)
   unlockLevel: number; // level completion that rewards/unlocks this arrow (0 = unlocked)
   infinite?: boolean;
+  shotCount?: number;
+  spreadStep?: number;
+  pierces?: boolean;
+  homing?: boolean;
+  rapid?: boolean;
+  legendary?: boolean;
   description: string;
 }
 
@@ -129,7 +135,7 @@ export const ARROW_SPECS: Record<ArrowType, ArrowSpec> = {
     costSkulls: 2,
     unlockSkulls: 4,
     unlockLevel: 1,
-    description: 'Poisons enemies, draining health steadily over time.',
+    description: 'Releases toxic poison clouds and drains health over time.',
   },
   [ArrowType.HEAVY]: {
     type: ArrowType.HEAVY,
@@ -149,9 +155,30 @@ export const ARROW_SPECS: Record<ArrowType, ArrowSpec> = {
     unlockLevel: 2,
     description: 'Weighted siege bolt with huge knockback and armor pierce.',
   },
+  [ArrowType.DOUBLE]: {
+    type: ArrowType.DOUBLE,
+    label: 'Double Arrow Shot',
+    shortLabel: 'Double',
+    damageMultiplier: 0.86,
+    knockbackMultiplier: 1.05,
+    speedMultiplier: 1.04,
+    gravityMultiplier: 0.98,
+    armorPierce: 6,
+    color: 0xf59e0b,
+    glowHex: '#f59e0b',
+    trailColor: 0xfcd34d,
+    costCoins: 60,
+    costSkulls: 3,
+    unlockSkulls: 7,
+    unlockLevel: 11,
+    shotCount: 2,
+    spreadStep: 0.048,
+    legendary: true,
+    description: 'Twin precision arrows released simultaneously.',
+  },
   [ArrowType.TRIPLE]: {
     type: ArrowType.TRIPLE,
-    label: 'Triple Arrow',
+    label: 'Triple Arrow Shot',
     shortLabel: 'Triple',
     damageMultiplier: 0.78,
     knockbackMultiplier: 0.95,
@@ -165,7 +192,114 @@ export const ARROW_SPECS: Record<ArrowType, ArrowSpec> = {
     costSkulls: 3,
     unlockSkulls: 7,
     unlockLevel: 4,
+    shotCount: 3,
+    spreadStep: 0.088,
     description: 'Fires a spread fan of three golden arrows at once.',
+  },
+  [ArrowType.FIVE_SPREAD]: {
+    type: ArrowType.FIVE_SPREAD,
+    label: 'Five Arrow Spread',
+    shortLabel: '5-Shot',
+    damageMultiplier: 0.72,
+    knockbackMultiplier: 1.05,
+    speedMultiplier: 1.06,
+    gravityMultiplier: 0.96,
+    armorPierce: 10,
+    color: 0xff4f6d,
+    glowHex: '#ff4f6d',
+    trailColor: 0xff9a62,
+    costCoins: 95,
+    costSkulls: 5,
+    unlockSkulls: 12,
+    unlockLevel: 12,
+    shotCount: 5,
+    spreadStep: 0.082,
+    legendary: true,
+    description: 'Legendary wide volley unleashing five blazing arrows.',
+  },
+  [ArrowType.RAPID]: {
+    type: ArrowType.RAPID,
+    label: 'Rapid Fire Bow',
+    shortLabel: 'Rapid',
+    damageMultiplier: 0.88,
+    knockbackMultiplier: 0.82,
+    speedMultiplier: 1.18,
+    gravityMultiplier: 0.88,
+    armorPierce: 8,
+    color: 0x34d399,
+    glowHex: '#34d399',
+    trailColor: 0x6ee7b7,
+    costCoins: 75,
+    costSkulls: 4,
+    unlockSkulls: 9,
+    unlockLevel: 11,
+    rapid: true,
+    legendary: true,
+    description: 'Blistering draw speed for relentless rapid volleys.',
+  },
+  [ArrowType.PIERCING]: {
+    type: ArrowType.PIERCING,
+    label: 'Piercing Arrow',
+    shortLabel: 'Pierce',
+    damageMultiplier: 1.42,
+    knockbackMultiplier: 1.5,
+    speedMultiplier: 1.24,
+    gravityMultiplier: 0.78,
+    armorPierce: 45,
+    color: 0x60a5fa,
+    glowHex: '#60a5fa',
+    trailColor: 0xbfdbfe,
+    costCoins: 85,
+    costSkulls: 4,
+    unlockSkulls: 10,
+    unlockLevel: 11,
+    pierces: true,
+    legendary: true,
+    description: 'High-velocity lance that punches through shields and foes.',
+  },
+  [ArrowType.HOMING]: {
+    type: ArrowType.HOMING,
+    label: 'Homing Arrow',
+    shortLabel: 'Homing',
+    damageMultiplier: 1.38,
+    knockbackMultiplier: 1.28,
+    speedMultiplier: 1.12,
+    gravityMultiplier: 0.35,
+    armorPierce: 24,
+    color: 0xc084fc,
+    glowHex: '#c084fc',
+    trailColor: 0xe879f9,
+    costCoins: 110,
+    costSkulls: 5,
+    unlockSkulls: 14,
+    unlockLevel: 12,
+    homing: true,
+    legendary: true,
+    description: 'Legendary seeker bolt that bends mid-flight toward enemies.',
+  },
+  [ArrowType.EMPEROR]: {
+    type: ArrowType.EMPEROR,
+    label: 'Legendary Emperor Bow',
+    shortLabel: 'Emperor',
+    damageMultiplier: 1.85,
+    knockbackMultiplier: 2.2,
+    speedMultiplier: 1.26,
+    gravityMultiplier: 0.45,
+    armorPierce: 55,
+    color: 0xffd700,
+    glowHex: '#ffd700',
+    trailColor: 0xff5a26,
+    costCoins: 160,
+    costSkulls: 8,
+    unlockSkulls: 25,
+    unlockLevel: 20,
+    shotCount: 3,
+    spreadStep: 0.065,
+    pierces: true,
+    homing: true,
+    rapid: true,
+    legendary: true,
+    description: 'Supreme golden-black imperial volley: homing, piercing, rapid & explosive.',
   },
 };
 
@@ -177,7 +311,13 @@ export const ARROW_ORDER: ArrowType[] = [
   ArrowType.EXPLOSIVE,
   ArrowType.POISON,
   ArrowType.HEAVY,
+  ArrowType.DOUBLE,
   ArrowType.TRIPLE,
+  ArrowType.FIVE_SPREAD,
+  ArrowType.RAPID,
+  ArrowType.PIERCING,
+  ArrowType.HOMING,
+  ArrowType.EMPEROR,
 ];
 
 /**
@@ -284,6 +424,93 @@ export function buildArrowMesh(type: ArrowType, scale = 1): THREE.Group {
     const guard = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.22, 0.08), headMat);
     guard.position.x = 0.51;
     group.add(guard);
+  } else if (type === ArrowType.PIERCING) {
+    // Sleek elongated needle-lance with swept armor-piercing wings
+    const lanceGeo = new THREE.ConeGeometry(0.058, 0.36, 4);
+    lanceGeo.rotateZ(-Math.PI / 2);
+    const lanceMat = new THREE.MeshStandardMaterial({
+      color: 0x93c5fd,
+      emissive: 0x3b82f6,
+      emissiveIntensity: 1.25,
+      roughness: 0.14,
+      metalness: 0.95,
+    });
+    const lance = new THREE.Mesh(lanceGeo, lanceMat);
+    lance.position.x = 0.72;
+    group.add(lance);
+    for (const sy of [-1, 1]) {
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.04, 0.015), lanceMat);
+      wing.position.set(0.49, sy * 0.075, 0);
+      wing.rotation.z = sy * -0.45;
+      group.add(wing);
+    }
+  } else if (type === ArrowType.HOMING) {
+    // Arcane violet seeker crystal + orbiting halo ring
+    const crystalGeo = new THREE.OctahedronGeometry(0.095, 0);
+    const crystalMat = new THREE.MeshStandardMaterial({
+      color: 0xe879f9,
+      emissive: 0xa855f7,
+      emissiveIntensity: 1.9,
+      roughness: 0.12,
+      metalness: 0.45,
+    });
+    const crystal = new THREE.Mesh(crystalGeo, crystalMat);
+    crystal.scale.set(1.5, 0.85, 0.85);
+    crystal.position.x = 0.64;
+    group.add(crystal);
+
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.014, 6, 14), crystalMat);
+    halo.rotation.y = Math.PI / 2;
+    halo.position.x = 0.46;
+    group.add(halo);
+  } else if (type === ArrowType.FIVE_SPREAD) {
+    // Legendary crimson-gold phoenix broadhead
+    const tipGeo = new THREE.ConeGeometry(0.09, 0.28, 5);
+    tipGeo.rotateZ(-Math.PI / 2);
+    const tipMat = new THREE.MeshStandardMaterial({
+      color: 0xff6b81,
+      emissive: 0xff3b1f,
+      emissiveIntensity: 1.5,
+      roughness: 0.18,
+      metalness: 0.78,
+    });
+    const tip = new THREE.Mesh(tipGeo, tipMat);
+    tip.position.x = 0.66;
+    group.add(tip);
+    const crest = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.24, 0.025), tipMat);
+    crest.position.x = 0.5;
+    group.add(crest);
+  } else if (type === ArrowType.EMPEROR) {
+    // Imperial golden-black crown broadhead with glowing crimson core
+    const goldMat = new THREE.MeshStandardMaterial({
+      color: 0xffd700,
+      emissive: 0xd97706,
+      emissiveIntensity: 1.55,
+      roughness: 0.14,
+      metalness: 0.96,
+    });
+    const coreMat = new THREE.MeshStandardMaterial({
+      color: 0xff2d2d,
+      emissive: 0xff1e1e,
+      emissiveIntensity: 2.2,
+      roughness: 0.12,
+    });
+    const spear = new THREE.Mesh(new THREE.ConeGeometry(0.088, 0.38, 4).rotateZ(-Math.PI / 2), goldMat);
+    spear.position.x = 0.72;
+    group.add(spear);
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.075, 0), coreMat);
+    core.position.x = 0.5;
+    group.add(core);
+    for (const sy of [-1, 1]) {
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.05, 0.02), goldMat);
+      wing.position.set(0.46, sy * 0.1, 0);
+      wing.rotation.z = sy * -0.5;
+      group.add(wing);
+    }
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.015, 6, 16), goldMat);
+    ring.rotation.y = Math.PI / 2;
+    ring.position.x = 0.36;
+    group.add(ring);
   } else {
     const headGeo = new THREE.ConeGeometry(0.068, 0.22, 4);
     headGeo.rotateZ(-Math.PI / 2);

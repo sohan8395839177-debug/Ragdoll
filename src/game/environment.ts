@@ -10,6 +10,7 @@ export interface BuiltEnvironment {
   ventMeshes: THREE.Mesh[];
   clouds: THREE.Group[];
   lavaMesh: THREE.Mesh | null;
+  floatingRocks: Array<{ mesh: THREE.Object3D; baseY: number; phase: number; speed: number }>;
   flickerLights: Array<{ light: THREE.PointLight; base: number; phase: number }>;
   dispose: () => void;
 }
@@ -215,6 +216,7 @@ export function buildArenaEnvironment(level: LevelDef, tex: ProceduralTextureSet
   const ventMeshes: THREE.Mesh[] = [];
   const clouds: THREE.Group[] = [];
   const flickerLights: Array<{ light: THREE.PointLight; base: number; phase: number }> = [];
+  const floatingRocks: Array<{ mesh: THREE.Object3D; baseY: number; phase: number; speed: number }> = [];
   let lavaMesh: THREE.Mesh | null = null;
 
   // 1. Procedural gradient sky dome
@@ -369,14 +371,32 @@ export function buildArenaEnvironment(level: LevelDef, tex: ProceduralTextureSet
 
   // 3. Drifting atmospheric clouds
   const cloudColor =
-    level.biome === 'lava' || level.biome === 'titan'
-      ? 0x52312d
-      : level.biome === 'sky'
-        ? 0xffe0c4
-        : level.biome === 'desert'
-          ? 0xf7dfc0
-          : 0xf4f7fa;
-  for (let i = 0; i < 11; i++) {
+    level.biome === 'apocalypse' || level.biome === 'demon'
+      ? 0x261529
+      : level.biome === 'emperor'
+        ? 0x3b1f0e
+        : level.biome === 'hellfire'
+          ? 0x471d18
+          : level.biome === 'cursed_forest'
+            ? 0x1e3534
+            : level.biome === 'lost_kingdom'
+              ? 0x1c5c6b
+              : level.biome === 'ice_dragon'
+                ? 0xe2f4ff
+                : level.biome === 'robot'
+                  ? 0x172544
+                  : level.biome === 'sky_apocalypse'
+                    ? 0x5b3d9c
+                    : level.biome === 'titan_war'
+                      ? 0x6b4d37
+                      : level.biome === 'lava' || level.biome === 'titan'
+                        ? 0x52312d
+                        : level.biome === 'sky'
+                          ? 0xffe0c4
+                          : level.biome === 'desert'
+                            ? 0xf7dfc0
+                            : 0xf4f7fa;
+  for (let i = 0; i < (level.biome === 'apocalypse' || level.biome === 'emperor' ? 14 : 11); i++) {
     const cloud = makeCloudCluster(cloudColor, 0.85 + Math.random() * 1.15);
     cloud.position.set(-42 + i * 9 + Math.random() * 3, 7 + Math.random() * 11, -18 - Math.random() * 26);
     cloud.userData.speed = 0.35 + Math.random() * 0.55;
@@ -386,17 +406,33 @@ export function buildArenaEnvironment(level: LevelDef, tex: ProceduralTextureSet
 
   // 4. Distant panoramic terrain silhouettes (never a bare empty void!)
   const hillColor =
-    level.biome === 'snow'
+    level.biome === 'snow' || level.biome === 'ice_dragon'
       ? 0xd6e9f7
       : level.biome === 'desert'
         ? 0xc4884c
-        : level.biome === 'lava' || level.biome === 'titan'
-          ? 0x2a1b1f
-          : level.biome === 'sky'
-            ? 0xf0c9a8
-            : level.biome === 'forest'
-              ? 0x3b6136
-              : 0x5b6b59;
+        : level.biome === 'cursed_forest'
+          ? 0x162926
+          : level.biome === 'lost_kingdom'
+            ? 0x0b3f4d
+            : level.biome === 'robot'
+              ? 0x131d38
+              : level.biome === 'demon' || level.biome === 'hellfire'
+                ? 0x2b110d
+                : level.biome === 'emperor'
+                  ? 0x261408
+                  : level.biome === 'titan_war'
+                    ? 0x443931
+                    : level.biome === 'sky_apocalypse'
+                      ? 0x3b286b
+                      : level.biome === 'apocalypse'
+                        ? 0x1a0c1c
+                        : level.biome === 'lava' || level.biome === 'titan'
+                          ? 0x2a1b1f
+                          : level.biome === 'sky'
+                            ? 0xf0c9a8
+                            : level.biome === 'forest'
+                              ? 0x3b6136
+                              : 0x5b6b59;
 
   const hillMat = new THREE.MeshStandardMaterial({ color: hillColor, roughness: 0.94, flatShading: true });
   for (let i = 0; i < 14; i++) {
@@ -656,6 +692,332 @@ export function buildArenaEnvironment(level: LevelDef, tex: ProceduralTextureSet
         group.add(crystal);
       }
     }
+  } else if (level.biome === 'hellfire' || level.biome === 'apocalypse') {
+    const isApoc = level.biome === 'apocalypse';
+
+    // Massive molten lava river / cataclysmic magma sea
+    const lavaGeo = new THREE.PlaneGeometry(210, 140);
+    lavaGeo.rotateX(-Math.PI / 2);
+    const lavaMat = new THREE.MeshStandardMaterial({
+      map: tex.lava,
+      color: isApoc ? 0xff3b2f : 0xff5a1f,
+      emissive: isApoc ? 0xd91c2b : 0xff3c00,
+      emissiveMap: tex.lava,
+      emissiveIntensity: isApoc ? 1.5 : 1.45,
+      roughness: 0.3,
+    });
+    lavaMesh = new THREE.Mesh(lavaGeo, lavaMat);
+    lavaMesh.position.set(0, -10.5, -12);
+    group.add(lavaMesh);
+
+    // Giant burning volcanic mountains with molten craters
+    const mtnMat = new THREE.MeshStandardMaterial({ map: tex.obsidian, color: isApoc ? 0x1e1320 : 0x291512, roughness: 0.85, flatShading: true });
+    const rimMat = new THREE.MeshBasicMaterial({ color: isApoc ? 0xff384f : 0xff621a });
+    const peaks: Array<[number, number, number, number]> = [
+      [-26, -24, 13, 29],
+      [-8, -28, 15, 34],
+      [11, -26, 14, 32],
+      [28, -22, 12, 27],
+    ];
+    for (const [px, pz, pr, ph] of peaks) {
+      const mtn = new THREE.Mesh(new THREE.ConeGeometry(pr, ph, 7), mtnMat);
+      mtn.position.set(px, -11 + ph * 0.5, pz);
+      group.add(mtn);
+      const glow = new THREE.Mesh(new THREE.ConeGeometry(pr * 0.28, ph * 0.22, 7), rimMat);
+      glow.position.set(px, -11 + ph * 0.92, pz);
+      group.add(glow);
+    }
+
+    // Burning / destroyed ancient castle ruins framing the arena
+    const ruinLeft = makeCastleTower(tex.obsidian, isApoc ? 0x7e22ce : 0xb91c1c);
+    ruinLeft.position.set(-19, -15, -13);
+    ruinLeft.rotation.z = 0.08;
+    const ruinRight = makeCastleTower(tex.obsidian, isApoc ? 0xb91c1c : 0xea580c);
+    ruinRight.position.set(20, -16, -14);
+    ruinRight.rotation.z = -0.11;
+    ruinRight.scale.setScalar(1.12);
+    const ruinMid = makeCastleTower(tex.obsidian, isApoc ? 0xa855f7 : 0xdc2626);
+    ruinMid.position.set(0, -18, -21);
+    ruinMid.rotation.z = isApoc ? 0.14 : -0.05;
+    ruinMid.scale.setScalar(1.3);
+    group.add(ruinLeft, ruinRight, ruinMid);
+
+    // Glowing fire flames crowning the ruins
+    const flameMat = new THREE.MeshBasicMaterial({ color: isApoc ? 0xff4a3d : 0xff7b22 });
+    for (const [fx, fy, fz, fs] of [
+      [-19, 3.2, -13, 2.2],
+      [20, 4.4, -14, 2.6],
+      [0, 5.2, -21, 3.1],
+    ]) {
+      const f = new THREE.Mesh(new THREE.ConeGeometry(fs * 0.65, fs * 1.9, 6), flameMat);
+      f.position.set(fx, fy, fz);
+      group.add(f);
+    }
+
+    // Dramatic flickering braziers across the battlefield
+    for (const brX of [-12.5, 2.2, 9.6, 15.2]) {
+      const br = makeBrazier(isApoc ? 0xc026d3 : 0xff4500);
+      br.group.position.set(brX, isApoc ? 1.0 : 0.9, -2.0);
+      group.add(br.group);
+      flickerLights.push({ light: br.light, base: isApoc ? 9 : 8, phase: Math.random() * 6 });
+    }
+
+    // Floating shattered rock monoliths bobbing menacingly in the sky
+    const rockMat = new THREE.MeshStandardMaterial({ map: tex.obsidian, color: isApoc ? 0x2b1d33 : 0x331b17, roughness: 0.72, flatShading: true });
+    const crystalMat = new THREE.MeshStandardMaterial({
+      color: isApoc ? 0xe879f9 : 0xff8a3d,
+      emissive: isApoc ? 0x9333ea : 0xff4500,
+      emissiveIntensity: 1.5,
+      roughness: 0.2,
+    });
+    const floatCoords: Array<[number, number, number, number]> = [
+      [-15, 7.2, -10, 1.35],
+      [-5.5, 9.8, -12, 1.15],
+      [4.5, 8.6, -11, 1.4],
+      [13.5, 10.2, -10, 1.25],
+      [19.5, 7.0, -9, 1.05],
+    ];
+    for (let i = 0; i < floatCoords.length; i++) {
+      const [rx, ry, rz, rs] = floatCoords[i];
+      const fg = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.DodecahedronGeometry(rs, 0), rockMat);
+      body.scale.set(1.15, 1.45, 0.95);
+      fg.add(body);
+      const shard = new THREE.Mesh(new THREE.OctahedronGeometry(rs * 0.42, 0), crystalMat);
+      shard.position.y = rs * 1.15;
+      fg.add(shard);
+      fg.position.set(rx, ry, rz);
+      group.add(fg);
+      floatingRocks.push({ mesh: fg, baseY: ry, phase: i * 1.3, speed: 1.1 + (i % 3) * 0.35 });
+    }
+
+    // Dark blood/eclipse sky orb for Level 12 dramatic atmosphere
+    if (isApoc) {
+      const eclipse = new THREE.Mesh(
+        new THREE.CircleGeometry(7.2, 28),
+        new THREE.MeshBasicMaterial({ color: 0x0f0412, fog: false })
+      );
+      eclipse.position.set(0, 14.5, -72);
+      const corona = new THREE.Mesh(
+        new THREE.RingGeometry(7.1, 9.0, 32),
+        new THREE.MeshBasicMaterial({ color: 0xff3b3b, side: THREE.DoubleSide, fog: false })
+      );
+      corona.position.set(0, 14.5, -72.2);
+      group.add(eclipse, corona);
+    }
+  } else if (level.biome === 'cursed_forest') {
+    // Haunted moonlit forest: dead gnarled trees, glowing green wisps & full moon
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x1f2421, roughness: 0.92, flatShading: true });
+    for (let i = 0; i < 10; i++) {
+      const tx = -26 + i * 6.0;
+      const tz = -11 - (i % 3) * 5;
+      const th = 7 + (i % 4) * 3.5;
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.72, th, 6), trunkMat);
+      trunk.position.set(tx, -5 + th * 0.5, tz);
+      trunk.rotation.z = (i % 2 === 0 ? 1 : -1) * 0.14;
+      group.add(trunk);
+      const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.25, 3.6, 5), trunkMat);
+      branch.position.set(tx + (i % 2 === 0 ? 1.1 : -1.1), -2 + th * 0.65, tz);
+      branch.rotation.z = (i % 2 === 0 ? -1 : 1) * 0.95;
+      group.add(branch);
+    }
+    const moon = new THREE.Mesh(
+      new THREE.CircleGeometry(5.6, 28),
+      new THREE.MeshBasicMaterial({ color: 0xd1fae5, fog: false })
+    );
+    moon.position.set(-14, 15.5, -62);
+    group.add(moon);
+    const ruin = makeCastleTower(tex.stone, 0x22c55e);
+    ruin.position.set(17, -15, -14);
+    ruin.rotation.z = -0.07;
+    group.add(ruin);
+    for (let i = 0; i < 6; i++) {
+      const wisp = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.32, 0),
+        new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0x4ade80 : 0x38bdf8 })
+      );
+      wisp.position.set(-14 + i * 6, 3.5 + (i % 3) * 1.8, -5 - (i % 2) * 3);
+      group.add(wisp);
+      floatingRocks.push({ mesh: wisp, baseY: wisp.position.y, phase: i * 1.2, speed: 1.8 });
+    }
+  } else if (level.biome === 'lost_kingdom') {
+    // Underwater-inspired lost kingdom with glowing teal monoliths & waterfalls
+    const waterMat = new THREE.MeshStandardMaterial({
+      color: 0x0e7490,
+      emissive: 0x0891b2,
+      emissiveIntensity: 0.45,
+      transparent: true,
+      opacity: 0.72,
+      roughness: 0.2,
+    });
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), waterMat);
+    sea.rotation.x = -Math.PI / 2;
+    sea.position.set(0, -10.5, -12);
+    group.add(sea);
+    for (const wx of [-16, 4, 21]) {
+      const fall = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.6, 22),
+        new THREE.MeshBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.42, side: THREE.DoubleSide })
+      );
+      fall.position.set(wx, 0.5, -19);
+      group.add(fall);
+      const tower = makeCastleTower(tex.stone, 0x2dd4bf);
+      tower.position.set(wx + 2.4, -14, -15);
+      group.add(tower);
+    }
+    const pillarMat = new THREE.MeshStandardMaterial({ color: 0x5eead4, emissive: 0x14b8a6, emissiveIntensity: 1.2, roughness: 0.2 });
+    for (const px of [-10, 0, 11]) {
+      const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.95, 0), pillarMat);
+      orb.position.set(px, 7.8, -11);
+      group.add(orb);
+      floatingRocks.push({ mesh: orb, baseY: 7.8, phase: px * 0.4, speed: 1.3 });
+    }
+  } else if (level.biome === 'ice_dragon') {
+    // Frozen citadel: ice lake, jagged crystal spires, castle & aurora ring
+    const lake = new THREE.Mesh(
+      new THREE.PlaneGeometry(140, 140),
+      new THREE.MeshStandardMaterial({ color: 0x93c5fd, roughness: 0.14, metalness: 0.55 })
+    );
+    lake.rotation.x = -Math.PI / 2;
+    lake.position.set(0, -10.5, -12);
+    group.add(lake);
+    const iceMat = new THREE.MeshStandardMaterial({
+      color: 0xbae6fd,
+      emissive: 0x0284c7,
+      emissiveIntensity: 0.35,
+      roughness: 0.18,
+      metalness: 0.25,
+      flatShading: true,
+    });
+    for (let i = 0; i < 8; i++) {
+      const spire = new THREE.Mesh(new THREE.ConeGeometry(2.2 + (i % 3), 13 + (i % 4) * 5, 6), iceMat);
+      spire.position.set(-24 + i * 7.5, -5, -16 - (i % 2) * 5);
+      group.add(spire);
+    }
+    const citadel = makeCastleTower(tex.ice, 0x38bdf8);
+    citadel.position.set(17, -15, -18);
+    citadel.scale.setScalar(1.25);
+    group.add(citadel);
+    const aurora = new THREE.Mesh(
+      new THREE.RingGeometry(18, 22, 40),
+      new THREE.MeshBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.25, side: THREE.DoubleSide, fog: false })
+    );
+    aurora.position.set(0, 18, -58);
+    aurora.rotation.x = 0.85;
+    group.add(aurora);
+  } else if (level.biome === 'robot') {
+    // Futuristic robotic battlefield: neon grid floor, cyber towers & electric pylons
+    const grid = new THREE.GridHelper(130, 36, 0x22d3ee, 0x1e3a8a);
+    grid.position.set(0, -10.2, -10);
+    group.add(grid);
+    const neonMat = new THREE.MeshStandardMaterial({
+      color: 0x0f172a,
+      roughness: 0.25,
+      metalness: 0.85,
+    });
+    const stripCyan = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
+    const stripPink = new THREE.MeshBasicMaterial({ color: 0xf472b6 });
+    for (let i = 0; i < 6; i++) {
+      const tx = -24 + i * 9.8;
+      const th = 18 + (i % 3) * 8;
+      const tower = new THREE.Mesh(new THREE.BoxGeometry(3.8, th, 3.8), neonMat);
+      tower.position.set(tx, -10 + th * 0.5, -18 - (i % 2) * 6);
+      group.add(tower);
+      const band = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.35, 4.0), i % 2 === 0 ? stripCyan : stripPink);
+      band.position.set(tx, -2 + (i % 3) * 4, -18 - (i % 2) * 6);
+      group.add(band);
+      const beacon = new THREE.Mesh(new THREE.BoxGeometry(0.4, th + 2, 0.4), i % 2 === 0 ? stripCyan : stripPink);
+      beacon.position.set(tx + 1.85, -9 + th * 0.5, -16 - (i % 2) * 6);
+      group.add(beacon);
+    }
+    for (const bx of [-11, 3, 15]) {
+      const br = makeBrazier(0x22d3ee);
+      br.group.position.set(bx, 1.0, -2.2);
+      group.add(br.group);
+      flickerLights.push({ light: br.light, base: 7, phase: bx });
+    }
+  } else if (level.biome === 'demon' || level.biome === 'titan_war' || level.biome === 'sky_apocalypse' || level.biome === 'emperor') {
+    const isEmperor = level.biome === 'emperor';
+    const isSky = level.biome === 'sky_apocalypse';
+    const isDemon = level.biome === 'demon';
+    const isTitan = level.biome === 'titan_war';
+
+    if (!isSky && !isTitan) {
+      const lavaGeo = new THREE.PlaneGeometry(140, 140);
+      lavaGeo.rotateX(-Math.PI / 2);
+      const lavaMat = new THREE.MeshStandardMaterial({
+        map: tex.lava,
+        color: isEmperor ? 0xd97706 : 0xff3b1f,
+        emissive: isEmperor ? 0xb91c1c : 0xff2200,
+        emissiveMap: tex.lava,
+        emissiveIntensity: 1.45,
+        roughness: 0.4,
+      });
+      lavaMesh = new THREE.Mesh(lavaGeo, lavaMat);
+      lavaMesh.position.set(0, -10.5, -12);
+      group.add(lavaMesh);
+    }
+
+    const castleColor = isEmperor ? 0xffd700 : isSky ? 0x60a5fa : isDemon ? 0xff3b1f : 0xf59e0b;
+    const tL = makeCastleTower(tex.obsidian, castleColor);
+    tL.position.set(-19, -14, -14);
+    tL.rotation.z = isTitan ? 0.14 : 0.04;
+    const tR = makeCastleTower(tex.obsidian, castleColor);
+    tR.position.set(20, -15, -15);
+    tR.rotation.z = isTitan ? -0.16 : -0.05;
+    tR.scale.setScalar(1.22);
+    const tMid = makeCastleTower(tex.obsidian, isEmperor ? 0xff2d2d : castleColor);
+    tMid.position.set(0, -16, -21);
+    tMid.scale.setScalar(isEmperor ? 1.5 : 1.25);
+    group.add(tL, tR, tMid);
+
+    // Floating ruins / sky islands / imperial monoliths
+    const rockMat = new THREE.MeshStandardMaterial({
+      map: isSky ? tex.marble : tex.obsidian,
+      color: isEmperor ? 0x1c1917 : isSky ? 0xe0e7ff : isTitan ? 0x57534e : 0x2b1111,
+      roughness: 0.65,
+      flatShading: true,
+    });
+    const gemMat = new THREE.MeshStandardMaterial({
+      color: isEmperor ? 0xffd700 : isSky ? 0x38bdf8 : isDemon ? 0xff5a26 : 0xf59e0b,
+      emissive: isEmperor ? 0xff8c00 : isSky ? 0x6366f1 : isDemon ? 0xff2200 : 0xd97706,
+      emissiveIntensity: 1.55,
+    });
+    for (let i = 0; i < 6; i++) {
+      const fg = new THREE.Group();
+      const rs = 1.0 + (i % 3) * 0.35;
+      fg.add(new THREE.Mesh(new THREE.DodecahedronGeometry(rs, 0), rockMat));
+      const shard = new THREE.Mesh(new THREE.OctahedronGeometry(rs * 0.42, 0), gemMat);
+      shard.position.y = rs * 1.15;
+      fg.add(shard);
+      const rx = -18 + i * 7.2;
+      const ry = 7.4 + (i % 3) * 1.6;
+      fg.position.set(rx, ry, -10 - (i % 2) * 3);
+      group.add(fg);
+      floatingRocks.push({ mesh: fg, baseY: ry, phase: i * 1.1, speed: 1.0 + (i % 3) * 0.35 });
+    }
+
+    for (const bx of [-12, 2, 10, 16]) {
+      const br = makeBrazier(isEmperor ? 0xffd700 : isSky ? 0x38bdf8 : 0xff4500);
+      br.group.position.set(bx, 1.0, -2.0);
+      group.add(br.group);
+      flickerLights.push({ light: br.light, base: isEmperor ? 10 : 8, phase: bx * 0.5 });
+    }
+
+    // Golden-crimson imperial sun/eclipse behind the Ultimate Emperor fortress
+    if (isEmperor || isDemon) {
+      const orb = new THREE.Mesh(
+        new THREE.CircleGeometry(isEmperor ? 8.2 : 6.8, 32),
+        new THREE.MeshBasicMaterial({ color: isEmperor ? 0x160506 : 0x0f0406, fog: false })
+      );
+      orb.position.set(0, 15.0, -70);
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(isEmperor ? 8.1 : 6.7, isEmperor ? 10.6 : 8.6, 36),
+        new THREE.MeshBasicMaterial({ color: isEmperor ? 0xffd700 : 0xff3b1f, side: THREE.DoubleSide, fog: false })
+      );
+      ring.position.set(0, 15.0, -70.2);
+      group.add(orb, ring);
+    }
   }
 
   return {
@@ -666,6 +1028,7 @@ export function buildArenaEnvironment(level: LevelDef, tex: ProceduralTextureSet
     ventMeshes,
     clouds,
     lavaMesh,
+    floatingRocks,
     flickerLights,
     dispose: () => {
       const geos = new Set<THREE.BufferGeometry>();
