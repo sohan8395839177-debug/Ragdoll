@@ -15,12 +15,18 @@ import {
 } from './game/types';
 import { GameHUD } from './components/GameHUD';
 import { OverlayMenus } from './components/OverlayMenus';
-import { AdOverlay } from './components/AdOverlay';
+import { AdConsentPrompt, AdOverlay } from './components/AdOverlay';
 import {
+  adManager,
   AdRequest,
-  adsManager,
+  ConsentStatus,
   getBonusAdRemainingCooldown,
   markBonusAdClaimed,
+  purchaseRemoveAdsUpgrade,
+  resetRemoveAdsStub,
+  restoreRemoveAdsPurchases,
+  subscribeAdsRemoved,
+  subscribeConsent,
 } from './game/adsManager';
 
 export default function App() {
@@ -31,9 +37,12 @@ export default function App() {
   const [showLoader, setShowLoader] = useState(true);
   const [loaderFading, setLoaderFading] = useState(false);
   const [activeAd, setActiveAd] = useState<AdRequest | null>(null);
+  const [adsRemoved, setAdsRemoved] = useState<boolean>(() => adManager.isAdsRemoved());
+  const [consentStatus, setConsentStatus] = useState<ConsentStatus>(() => adManager.getConsentStatus());
   const [bonusAdCooldown, setBonusAdCooldown] = useState<number>(() =>
     getBonusAdRemainingCooldown(),
   );
+  const levelRunTokenRef = useRef<string>(`${Date.now()}`);
 
   useEffect(() => {
     const container = mountRef.current;
@@ -51,11 +60,15 @@ export default function App() {
     const fadeTimer = window.setTimeout(() => setLoaderFading(true), 550);
     const hideTimer = window.setTimeout(() => setShowLoader(false), 1080);
 
-    adsManager.setFallbackListener((req) => setActiveAd(req));
-    adsManager.init(false);
+    adManager.setFallbackListener((req) => setActiveAd(req));
+    adManager.init(false);
+    const unsubAds = subscribeAdsRemoved((removed) => setAdsRemoved(removed));
+    const unsubConsent = subscribeConsent((status) => setConsentStatus(status));
 
     return () => {
-      adsManager.setFallbackListener(null);
+      adManager.setFallbackListener(null);
+      unsubAds();
+      unsubConsent();
       window.clearTimeout(fadeTimer);
       window.clearTimeout(hideTimer);
       document.removeEventListener('fullscreenchange', onFsChange);
@@ -67,9 +80,16 @@ export default function App() {
 
   useEffect(() => {
     if (snap) {
-      adsManager.syncSound(snap.muted);
+      adManager.syncSound(snap.muted);
     }
   }, [snap?.muted]);
+
+  useEffect(() => {
+    if (!snap) return;
+    if (snap.phase === GamePhase.VICTORY) {
+      adManager.recordLevelCompleted(snap.levelId, levelRunTokenRef.current);
+    }
+  }, [snap?.phase, snap?.levelId]);
 
   useEffect(() => {
     if (bonusAdCooldown <= 0) return;
@@ -84,17 +104,28 @@ export default function App() {
     document.documentElement.style.fontSize = `${Math.round(scale * 1000) / 10}%`;
   }, [snap?.uiScale]);
 
-  const handleStartLevel = (id: number) => engineRef.current?.startLevel(id);
+  const handleStartLevel = (id: number) => {
+    levelRunTokenRef.current = `${id}-${Date.now()}`;
+    adManager.resetCurrentVictoryToken();
+    engineRef.current?.startLevel(id);
+  };
   const handleSetPhase = (p: GamePhase) => engineRef.current?.setPhase(p);
-  const handleRestart = () => engineRef.current?.restartLevel();
+  const handleRestart = () => {
+    levelRunTokenRef.current = `${snap?.levelId ?? 1}-${Date.now()}`;
+    adManager.resetCurrentVictoryToken();
+    engineRef.current?.restartLevel();
+  };
   const handleNextLevel = () => {
-    const currentId = snap?.levelId ?? 1;
-    const nextLevelId = Math.min(50, currentId + 1);
-    adsManager.showNextLevelAd({
+    const completedLevelId = snap?.levelId ?? 1;
+    const nextLevelId = Math.min(50, completedLevelId + 1);
+    adManager.showLevelEndAdIfEligible({
+      completedLevelId,
       nextLevelId,
       onPauseGame: () => engineRef.current?.setAdPaused(true),
       onResumeGame: () => engineRef.current?.setAdPaused(false),
       onComplete: () => {
+        levelRunTokenRef.current = `${nextLevelId}-${Date.now()}`;
+        adManager.resetCurrentVictoryToken();
         engineRef.current?.nextLevel();
       },
     });
@@ -102,7 +133,7 @@ export default function App() {
   const handleWatchDoubleVictoryAd = () => {
     const coins = Math.max(50, snap?.levelCoinsEarned ?? 0);
     const skulls = Math.max(1, snap?.levelSkullsEarned ?? 0);
-    adsManager.showRewardedAd({
+    adManager.showRewardedAd({
       placement: 'double_victory',
       label: 'Double Victory Loot',
       rewardSummary: `+${coins} Gold · +${skulls} Skulls`,
@@ -112,7 +143,7 @@ export default function App() {
     });
   };
   const handleWatchReviveAd = () => {
-    adsManager.showRewardedAd({
+    adManager.showRewardedAd({
       placement: 'revive',
       label: 'Second Chance Revive',
       rewardSummary: '100% HP + 3.5s Diamond Shield',
@@ -123,7 +154,7 @@ export default function App() {
   };
   const handleWatchBonusGoldAd = () => {
     if (getBonusAdRemainingCooldown() > 0) return;
-    adsManager.showRewardedAd({
+    adManager.showRewardedAd({
       placement: 'bonus_gold',
       label: 'Free War Chest',
       rewardSummary: '+250 Gold Coins',
@@ -138,7 +169,7 @@ export default function App() {
   };
   const handleWatchDailyBonusAd = () => {
     if (getBonusAdRemainingCooldown() > 0) return;
-    adsManager.showRewardedAd({
+    adManager.showRewardedAd({
       placement: 'daily_bonus',
       label: 'Daily Sponsor Gift',
       rewardSummary: '+150 Gold · +2 Skulls',
@@ -150,6 +181,24 @@ export default function App() {
         engineRef.current?.grantBonusAdReward(150, 2, 'Bonus Gift: +150g · +2 Skulls!');
       },
     });
+  };
+  const handlePurchaseRemoveAds = async () => {
+    const res = await purchaseRemoveAdsUpgrade();
+    setAdsRemoved(res.adsRemoved);
+    return res.message;
+  };
+  const handleRestorePurchases = async () => {
+    const res = await restoreRemoveAdsPurchases();
+    setAdsRemoved(res.adsRemoved);
+    return res.message;
+  };
+  const handleResetRemoveAdsStub = () => {
+    resetRemoveAdsStub();
+    setAdsRemoved(false);
+  };
+  const handleSetAdConsent = (status: 'granted' | 'denied') => {
+    adManager.applyConsent(status);
+    setConsentStatus(status);
   };
   const handleSelectArrow = (t: ArrowType) => engineRef.current?.selectArrow(t);
   const handleToggleMute = () => engineRef.current?.toggleMute();
@@ -243,10 +292,21 @@ export default function App() {
           onWatchReviveAd={handleWatchReviveAd}
           onWatchBonusGoldAd={handleWatchBonusGoldAd}
           onWatchDailyBonusAd={handleWatchDailyBonusAd}
+          adsRemoved={adsRemoved}
+          consentStatus={consentStatus}
+          onPurchaseRemoveAds={handlePurchaseRemoveAds}
+          onRestorePurchases={handleRestorePurchases}
+          onResetRemoveAdsStub={handleResetRemoveAdsStub}
+          onSetAdConsent={handleSetAdConsent}
         />
       )}
 
       <AdOverlay request={activeAd} onDismiss={() => setActiveAd(null)} />
+      <AdConsentPrompt
+        visible={Boolean(snap && snap.phase !== GamePhase.PLAYING && adManager.shouldShowConsentPrompt())}
+        onAccept={() => handleSetAdConsent('granted')}
+        onDecline={() => handleSetAdConsent('denied')}
+      />
 
       {/* Dramatic AAA Arena Boot Screen */}
       {showLoader && (

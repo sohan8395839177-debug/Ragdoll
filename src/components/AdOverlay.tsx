@@ -14,11 +14,13 @@ import {
   X,
 } from 'lucide-react';
 import {
+  AD_CONFIG,
+  adManager,
   AdRequest,
-  getAdSenseBannerSlot,
-  getAdSenseClientId,
-  hasLiveAdSenseClient,
-} from '../game/adsManager';
+  hasValidClientId,
+  subscribeAdsRemoved,
+  subscribeConsent,
+} from '../game/ads/adManager';
 
 interface AdOverlayProps {
   request: AdRequest | null;
@@ -27,52 +29,53 @@ interface AdOverlayProps {
 
 const SPONSOR_CARDS = [
   {
-    eyebrow: 'Featured Battle Gear',
+    eyebrow: 'Ad placeholder (Test Mode)',
     title: 'Mythic Dragon Arsenal',
-    desc: 'Unlock blazing arrows, rapid-fire bows, and legendary 3D armor across 10 worlds.',
-    cta: 'Explore Armory',
+    desc: 'Preview creative shown while AdSense is in Test Mode or blocked by an ad blocker.',
     accent: '#FF6B2B',
-    glow: 'rgba(255,107,43,0.38)',
+    glow: 'rgba(255,107,43,0.34)',
     icon: Sparkles,
   },
   {
-    eyebrow: 'Champion Pack',
+    eyebrow: 'Ad placeholder (Test Mode)',
     title: 'Supreme Archer Upgrades',
-    desc: 'Boost bow velocity, armor plating, and double-jump stamina to conquer boss waves.',
-    cta: 'Power Up Hero',
+    desc: 'In production, a live Google AdSense placement fills this safe level-end break.',
     accent: '#F5C451',
-    glow: 'rgba(245,196,81,0.38)',
+    glow: 'rgba(245,196,81,0.34)',
     icon: Crown,
   },
   {
-    eyebrow: 'Next Arena Spotlight',
+    eyebrow: 'Ad placeholder (Test Mode)',
     title: '50-Stage Epic Campaign',
-    desc: 'Face 40+ unique bosses from the Ice Dragon to the Supreme God in full 3D physics.',
-    cta: 'Ready for Battle',
+    desc: 'Gameplay and audio pause cleanly during this break and resume automatically.',
     accent: '#38BDF8',
-    glow: 'rgba(56,189,248,0.38)',
+    glow: 'rgba(56,189,248,0.34)',
     icon: Shield,
   },
 ];
 
 export const AdOverlay: React.FC<AdOverlayProps> = ({ request, onDismiss }) => {
-  const [remaining, setRemaining] = useState(5);
+  const [remaining, setRemaining] = useState(4);
   const [adMuted, setAdMuted] = useState(false);
   const [claimed, setClaimed] = useState(false);
-  const totalSecRef = useRef(5);
+  const totalSecRef = useRef(4);
   const finishedRef = useRef(false);
+  const liveSlotPushedRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!request) return;
-    totalSecRef.current = Math.max(1, request.durationSec);
+    const duration = request.allowImmediateClose ? 0 : Math.max(0, request.durationSec);
+    totalSecRef.current = Math.max(1, duration);
     finishedRef.current = false;
-    setRemaining(request.durationSec);
+    setRemaining(duration);
     setClaimed(false);
+
+    if (duration <= 0) return;
 
     const start = Date.now();
     const timer = window.setInterval(() => {
       const elapsed = (Date.now() - start) / 1000;
-      const left = Math.max(0, request.durationSec - elapsed);
+      const left = Math.max(0, duration - elapsed);
       setRemaining(left);
       if (left <= 0) {
         window.clearInterval(timer);
@@ -82,13 +85,27 @@ export const AdOverlay: React.FC<AdOverlayProps> = ({ request, onDismiss }) => {
     return () => window.clearInterval(timer);
   }, [request]);
 
+  useEffect(() => {
+    if (!request?.adSlot || request.isTestPlaceholder || !hasValidClientId) return;
+    if (liveSlotPushedRef.current === request.id) return;
+    liveSlotPushedRef.current = request.id;
+    try {
+      (window.adsbygoogle = window.adsbygoogle || []).push({});
+    } catch {
+      // Allow immediate close gracefully if live push throws
+    }
+  }, [request]);
+
   if (!request) return null;
 
   const isRewarded = request.kind === 'rewarded';
+  const showLiveSlot = Boolean(request.adSlot && !request.isTestPlaceholder && hasValidClientId);
   const total = Math.max(1, totalSecRef.current);
-  const progress = Math.max(0, Math.min(1, 1 - remaining / total));
+  const progress = request.allowImmediateClose
+    ? 1
+    : Math.max(0, Math.min(1, 1 - remaining / total));
   const secondsLeft = Math.ceil(remaining);
-  const canProceed = remaining <= 0.05;
+  const canProceed = Boolean(request.allowImmediateClose) || remaining <= 0.05;
   const card = SPONSOR_CARDS[request.id % SPONSOR_CARDS.length];
   const CardIcon = card.icon;
 
@@ -117,16 +134,16 @@ export const AdOverlay: React.FC<AdOverlayProps> = ({ request, onDismiss }) => {
       }}
       role="dialog"
       aria-modal="true"
-      aria-label="Google Sponsored Ad"
+      aria-label={request.isTestPlaceholder ? 'Ad placeholder (Test Mode)' : 'Advertisement'}
     >
-      {/* Subtle Ambient Top Bar */}
+      {/* Top Disclosure Bar */}
       <div className="w-full max-w-xl flex items-center justify-between mb-3 px-1">
         <div className="inline-flex items-center gap-2">
           <span className="px-2 py-0.5 rounded bg-[#F5C451] text-[#1F0F03] font-mono-num text-[10px] font-extrabold uppercase tracking-wider">
             Ad
           </span>
           <span className="text-xs font-semibold text-slate-300 tracking-wide">
-            Google Ads · Sponsored Break
+            {request.isTestPlaceholder ? 'Ad placeholder (Test Mode)' : 'Google AdSense'}
           </span>
         </div>
 
@@ -140,13 +157,13 @@ export const AdOverlay: React.FC<AdOverlayProps> = ({ request, onDismiss }) => {
             {adMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4 text-[#38BDF8]" />}
           </button>
 
-          {isRewarded && !canProceed && (
+          {(canProceed || isRewarded) && (
             <button
               type="button"
-              onClick={() => handleFinish(false)}
-              className="w-8 h-8 rounded-lg bg-white/10 border border-white/15 flex items-center justify-center text-slate-300 hover:text-white hover:bg-red-500/30 cursor-pointer"
-              aria-label="Close ad without reward"
-              title="Close (no reward)"
+              onClick={() => handleFinish(canProceed && !isRewarded ? true : canProceed)}
+              className="w-8 h-8 rounded-lg bg-white/10 border border-white/15 flex items-center justify-center text-slate-200 hover:text-white hover:bg-white/20 cursor-pointer"
+              aria-label="Close ad"
+              title="Close"
             >
               <X className="w-4 h-4" />
             </button>
@@ -156,58 +173,68 @@ export const AdOverlay: React.FC<AdOverlayProps> = ({ request, onDismiss }) => {
 
       {/* Main Ad Stage Card */}
       <div className="game-panel clip-game-md w-full max-w-xl overflow-hidden border border-[#F5C451]/45 shadow-[0_24px_80px_rgba(0,0,0,0.85)]">
-        {/* Visual Creative Showcase */}
-        <div
-          className="relative px-6 py-10 sm:py-12 text-center overflow-hidden"
-          style={{
-            background: `radial-gradient(circle at 50% 35%, ${card.glow} 0%, rgba(11,17,32,0.96) 68%)`,
-          }}
-        >
-          {/* Animated subtle glow ring */}
+        {showLiveSlot ? (
+          <div className="p-5 min-h-[260px] flex flex-col items-center justify-center bg-[#0B1120]">
+            <ins
+              className="adsbygoogle"
+              style={{ display: 'block', width: '100%', minHeight: '250px' }}
+              data-ad-client={AD_CONFIG.clientId}
+              data-ad-slot={request.adSlot}
+              data-ad-format="auto"
+              data-full-width-responsive="true"
+            />
+          </div>
+        ) : (
           <div
-            className="pointer-events-none absolute -top-16 left-1/2 -translate-x-1/2 w-64 h-64 rounded-full blur-3xl opacity-50"
-            style={{ backgroundColor: card.accent }}
-          />
+            className="relative px-6 py-10 sm:py-12 text-center overflow-hidden"
+            style={{
+              background: `radial-gradient(circle at 50% 35%, ${card.glow} 0%, rgba(11,17,32,0.96) 68%)`,
+            }}
+          >
+            <div
+              className="pointer-events-none absolute -top-16 left-1/2 -translate-x-1/2 w-64 h-64 rounded-full blur-3xl opacity-45"
+              style={{ backgroundColor: card.accent }}
+            />
 
-          {/* Brand Emblem */}
-          <div className="relative inline-flex items-center justify-center w-20 h-20 rounded-2xl bg-black/50 border border-white/25 shadow-[0_12px_32px_rgba(0,0,0,0.6)] mb-5">
-            {isRewarded ? (
-              request.placement === 'revive' ? (
-                <Heart className="w-10 h-10 text-rose-400 fill-rose-400/30" />
-              ) : request.placement === 'double_victory' ? (
-                <Coins className="w-10 h-10 text-[#FFE07D]" />
+            <div className="relative inline-flex items-center justify-center w-20 h-20 rounded-2xl bg-black/50 border border-white/25 shadow-[0_12px_32px_rgba(0,0,0,0.6)] mb-5">
+              {isRewarded ? (
+                request.placement === 'revive' ? (
+                  <Heart className="w-10 h-10 text-rose-400 fill-rose-400/30" />
+                ) : request.placement === 'double_victory' ? (
+                  <Coins className="w-10 h-10 text-[#FFE07D]" />
+                ) : (
+                  <Gift className="w-10 h-10 text-[#F5C451]" />
+                )
               ) : (
-                <Gift className="w-10 h-10 text-[#F5C451]" />
-              )
-            ) : (
-              <CardIcon className="w-10 h-10" style={{ color: card.accent }} />
+                <CardIcon className="w-10 h-10" style={{ color: card.accent }} />
+              )}
+            </div>
+
+            <div
+              className="relative text-[10px] font-mono-num font-bold uppercase tracking-[0.26em] mb-1.5"
+              style={{ color: card.accent }}
+            >
+              {isRewarded ? 'Rewarded Ad · Test Mode' : card.eyebrow}
+            </div>
+
+            <h3 className="relative font-display text-2xl sm:text-4xl font-bold uppercase text-white leading-tight drop-shadow">
+              {isRewarded ? request.label : card.title}
+            </h3>
+
+            <p className="relative text-xs sm:text-sm text-slate-300 mt-2.5 max-w-md mx-auto leading-relaxed">
+              {isRewarded
+                ? `Short preview break to unlock: ${request.rewardSummary ?? 'Bonus Reward'}.`
+                : card.desc}
+            </p>
+
+            {isRewarded && request.rewardSummary && (
+              <div className="relative mt-5 inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/20 border border-[#F5C451]/70 text-[#FFE07D] font-mono-num text-xs font-bold">
+                <Gift className="w-3.5 h-3.5" />
+                <span>Reward: {request.rewardSummary}</span>
+              </div>
             )}
           </div>
-
-          <div
-            className="relative text-[10px] font-mono-num font-bold uppercase tracking-[0.28em] mb-1.5"
-            style={{ color: card.accent }}
-          >
-            {isRewarded ? 'Rewarded Video Ad' : card.eyebrow}
-          </div>
-
-          <h3 className="relative font-display text-2xl sm:text-4xl font-bold uppercase text-white leading-tight drop-shadow">
-            {isRewarded ? request.label : card.title}
-          </h3>
-
-          <p className="relative text-xs sm:text-sm text-slate-300 mt-2.5 max-w-md mx-auto leading-relaxed">
-            {isRewarded
-              ? `Watch this short sponsor break to instantly unlock: ${request.rewardSummary ?? 'Bonus Reward'}.`
-              : card.desc}
-          </p>
-
-          {isRewarded && request.rewardSummary && (
-            <div className="relative mt-5 inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/20 border border-[#F5C451]/70 text-[#FFE07D] font-mono-num text-xs font-bold">
-              <Gift className="w-3.5 h-3.5" />
-              <span>Reward: {request.rewardSummary}</span>
-            </div>
-          )}
-        </div>
+        )}
 
         {/* Progress Bar */}
         <div className="h-1.5 w-full bg-black/80 overflow-hidden">
@@ -225,7 +252,6 @@ export const AdOverlay: React.FC<AdOverlayProps> = ({ request, onDismiss }) => {
         {/* Bottom Action Footer */}
         <div className="px-5 py-4 bg-[#070B14]/95 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            {/* Circular Countdown Ring */}
             <div className="relative w-11 h-11 shrink-0 flex items-center justify-center">
               <svg viewBox="0 0 44 44" className="w-11 h-11 -rotate-90">
                 <circle
@@ -257,14 +283,14 @@ export const AdOverlay: React.FC<AdOverlayProps> = ({ request, onDismiss }) => {
               <div className="text-xs font-bold text-white">
                 {canProceed
                   ? isRewarded
-                    ? 'Reward Ready!'
-                    : request.label
+                    ? 'Reward Ready'
+                    : 'Ready to continue'
                   : isRewarded
                     ? `Reward unlocks in ${secondsLeft}s`
                     : `Skip available in ${secondsLeft}s`}
               </div>
               <div className="text-[10px] font-mono-num text-slate-400">
-                {isRewarded ? 'Stay until timer finishes' : 'Auto-continues smoothly after break'}
+                {request.label}
               </div>
             </div>
           </div>
@@ -298,7 +324,7 @@ export const AdOverlay: React.FC<AdOverlayProps> = ({ request, onDismiss }) => {
               ) : (
                 <>
                   <Play className="w-3.5 h-3.5 fill-current" />
-                  <span>{canProceed ? 'Continue' : `Skip in ${secondsLeft}s`}</span>
+                  <span>{canProceed ? 'Skip / Continue' : `Skip in ${secondsLeft}s`}</span>
                   {canProceed && <ChevronRight className="w-4 h-4" />}
                 </>
               )}
@@ -308,34 +334,83 @@ export const AdOverlay: React.FC<AdOverlayProps> = ({ request, onDismiss }) => {
       </div>
 
       <div className="mt-3 text-[10px] font-mono-num text-slate-500 text-center max-w-md">
-        Sponsored break supports free updates across all 50 levels
+        Remove Ads anytime in Settings for an uninterrupted experience
       </div>
     </div>
   );
 };
 
 /**
- * Optional responsive banner slot for menu sub-screens (Level Select / Armory / Upgrades).
- * Renders a real `<ins class="adsbygoogle">` element when `VITE_ADSENSE_CLIENT_ID` and
- * `VITE_ADSENSE_SLOT_BANNER` are provided; stays compact & clean otherwise.
+ * Subtle, zero-CLS footer banner slot for menu/summary screens.
+ * - Completely collapses (`null`) when `isAdsRemoved()` is true.
+ * - Completely collapses when unfilled (`data-ad-status="unfilled"`) or blocked.
+ * - Never overlaps active canvas gameplay controls.
  */
-export const GoogleAdBanner: React.FC<{ className?: string }> = ({ className = '' }) => {
+export const GoogleAdBanner: React.FC<{
+  className?: string;
+  showTestPlaceholder?: boolean;
+}> = ({ className = '', showTestPlaceholder = false }) => {
+  const [adsRemoved, setAdsRemoved] = useState(() => adManager.isAdsRemoved());
+  const [unfilled, setUnfilled] = useState(false);
+  const [, setConsentTick] = useState(0);
+  const insRef = useRef<HTMLModElement | null>(null);
   const pushedRef = useRef(false);
-  const client = getAdSenseClientId();
-  const slot = getAdSenseBannerSlot();
-  const isLive = hasLiveAdSenseClient() && slot.length > 0;
 
   useEffect(() => {
-    if (!isLive || pushedRef.current) return;
+    const unsubRemove = subscribeAdsRemoved((removed) => setAdsRemoved(removed));
+    const unsubConsent = subscribeConsent(() => setConsentTick((t) => t + 1));
+    return () => {
+      unsubRemove();
+      unsubConsent();
+    };
+  }, []);
+
+  const canRenderLive =
+    !adsRemoved &&
+    !AD_CONFIG.testMode &&
+    hasValidClientId &&
+    AD_CONFIG.slotBannerFooter.length > 0 &&
+    adManager.canShowBanner();
+
+  useEffect(() => {
+    if (!canRenderLive || pushedRef.current || !insRef.current) return;
     pushedRef.current = true;
+
+    const el = insRef.current;
+    const observer = new MutationObserver(() => {
+      if (el.getAttribute('data-ad-status') === 'unfilled') {
+        setUnfilled(true);
+      }
+    });
+    observer.observe(el, { attributes: true, attributeFilter: ['data-ad-status'] });
+
     try {
       (window.adsbygoogle = window.adsbygoogle || []).push({});
     } catch {
-      // ignore ad script timing errors
+      setUnfilled(true);
     }
-  }, [isLive]);
 
-  if (!isLive) return null;
+    return () => observer.disconnect();
+  }, [canRenderLive]);
+
+  if (adsRemoved || unfilled) return null;
+
+  if (!canRenderLive) {
+    if (!showTestPlaceholder || !AD_CONFIG.testMode) return null;
+    return (
+      <div
+        className={`w-full rounded-xl border border-dashed border-slate-700/75 bg-slate-950/55 px-3 py-2 flex items-center justify-between gap-2 text-[10px] font-mono-num text-slate-400 ${className}`}
+        aria-label="Ad placeholder (Test Mode)"
+      >
+        <span className="inline-flex items-center gap-2">
+          <span className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-[9px] font-bold uppercase text-slate-300">
+            Ad
+          </span>
+          <span>Ad placeholder (Test Mode) · Footer Banner Slot</span>
+        </span>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -345,13 +420,63 @@ export const GoogleAdBanner: React.FC<{ className?: string }> = ({ className = '
         Advertisement
       </div>
       <ins
+        ref={insRef}
         className="adsbygoogle"
         style={{ display: 'block' }}
-        data-ad-client={client}
-        data-ad-slot={slot}
+        data-ad-client={AD_CONFIG.clientId}
+        data-ad-slot={AD_CONFIG.slotBannerFooter}
         data-ad-format="auto"
         data-full-width-responsive="true"
       />
+    </div>
+  );
+};
+
+interface AdConsentPromptProps {
+  visible: boolean;
+  onAccept: () => void;
+  onDecline: () => void;
+}
+
+/**
+ * Minimal, non-blocking CMP/TCF-ready consent notice.
+ * Shown only in live AdSense mode before the user has set a preference.
+ */
+export const AdConsentPrompt: React.FC<AdConsentPromptProps> = ({
+  visible,
+  onAccept,
+  onDecline,
+}) => {
+  if (!visible) return null;
+
+  return (
+    <div
+      className="fixed bottom-4 right-4 z-40 max-w-sm w-[calc(100%-2rem)] game-panel clip-game-sm p-4 border border-[#F5C451]/40 shadow-[0_18px_48px_rgba(0,0,0,0.8)]"
+      role="dialog"
+      aria-label="Privacy and Ad Preferences"
+    >
+      <div className="font-display text-xs font-bold uppercase tracking-[0.2em] text-[#FFE07D] mb-1">
+        Privacy & Ad Preferences
+      </div>
+      <p className="text-[11px] text-slate-300 leading-relaxed mb-3">
+        Allow Google AdSense to serve ads between stages to help keep this game free? You can change this anytime in Settings.
+      </p>
+      <div className="flex items-center justify-end gap-2">
+        <button
+          type="button"
+          onClick={onDecline}
+          className="btn-steel rounded-lg px-3.5 py-1.5 text-xs font-semibold cursor-pointer"
+        >
+          Decline
+        </button>
+        <button
+          type="button"
+          onClick={onAccept}
+          className="btn-ember clip-game-sm px-4 py-1.5 text-xs font-display font-bold uppercase cursor-pointer"
+        >
+          Allow Ads
+        </button>
+      </div>
     </div>
   );
 };

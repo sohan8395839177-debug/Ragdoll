@@ -58,6 +58,7 @@ import { getSkinSpec, getWorldForLevel, PLAYER_SKINS, WORLDS } from '../game/wor
 import { TopProfileBar } from './TopProfileBar';
 import { WeaponPreview3D } from './WeaponPreview3D';
 import { GoogleAdBanner } from './AdOverlay';
+import { ConsentStatus } from '../game/adsManager';
 import thumbTrainingForest from '../assets/images/thumb_training_forest_1798431973050.jpg';
 import thumbDesertTemple from '../assets/images/thumb_desert_temple_1798431973946.jpg';
 import thumbCastleDark from '../assets/images/thumb_castle_dark_1798431973394.jpg';
@@ -98,6 +99,12 @@ interface OverlayMenusProps {
   onWatchReviveAd: () => void;
   onWatchBonusGoldAd: () => void;
   onWatchDailyBonusAd: () => void;
+  adsRemoved: boolean;
+  consentStatus: ConsentStatus;
+  onPurchaseRemoveAds: () => Promise<string>;
+  onRestorePurchases: () => Promise<string>;
+  onResetRemoveAdsStub: () => void;
+  onSetAdConsent: (status: 'granted' | 'denied') => void;
 }
 
 const THUMB_BY_BIOME: Record<string, string> = {
@@ -485,8 +492,16 @@ export const OverlayMenus: React.FC<OverlayMenusProps> = ({
   onWatchReviveAd,
   onWatchBonusGoldAd,
   onWatchDailyBonusAd,
+  adsRemoved,
+  consentStatus,
+  onPurchaseRemoveAds,
+  onRestorePurchases,
+  onResetRemoveAdsStub,
+  onSetAdConsent,
 }) => {
   const [confirmReset, setConfirmReset] = useState(false);
+  const [adBusy, setAdBusy] = useState(false);
+  const [adMessage, setAdMessage] = useState<string | null>(null);
   const [selectedArmoryType, setSelectedArmoryType] = useState<ArrowType>(snap.selectedArrow);
   const [selectedWorldId, setSelectedWorldId] = useState<number>(() => getWorldForLevel(snap.saveData.unlockedLevel).id);
 
@@ -1054,7 +1069,7 @@ export const OverlayMenus: React.FC<OverlayMenusProps> = ({
             })}
           </div>
 
-          <GoogleAdBanner className="mt-2" />
+          <GoogleAdBanner className="mt-2" showTestPlaceholder />
         </div>
       </div>
     );
@@ -1419,7 +1434,7 @@ export const OverlayMenus: React.FC<OverlayMenusProps> = ({
               </div>
             );
           })}
-          <GoogleAdBanner className="md:col-span-2 mt-1" />
+          <GoogleAdBanner className="md:col-span-2 mt-1" showTestPlaceholder />
         </div>
       </div>
     );
@@ -1685,6 +1700,91 @@ export const OverlayMenus: React.FC<OverlayMenusProps> = ({
             </button>
           </section>
 
+          <section className="rounded-xl bg-black/35 border border-[#F5C451]/30 p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="font-display text-xs font-bold uppercase tracking-[0.2em] text-[#FFE07D] flex items-center gap-2">
+                <Crown className="w-4 h-4" /> Remove Ads & Privacy
+              </h3>
+              <span className="text-[10px] font-mono-num text-slate-400">
+                {adsRemoved ? 'Ads Removed' : 'Ad-Supported'}
+              </span>
+            </div>
+
+            {adsRemoved ? (
+              <div className="rounded-xl border border-emerald-400/45 bg-emerald-950/35 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div className="text-xs text-emerald-200 flex items-center gap-2">
+                  <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>Level-end and banner ads are disabled on this device.</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onResetRemoveAdsStub();
+                    setAdMessage('Dev stub reset: ads re-enabled for local testing.');
+                  }}
+                  className="btn-steel rounded-lg px-3 py-1.5 text-[11px] font-semibold whitespace-nowrap cursor-pointer"
+                >
+                  Reset Stub (Dev)
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                <p className="text-[11px] text-slate-300 leading-relaxed">
+                  One-time upgrade removes all level-end interstitials and footer banners permanently.
+                  <span className="block text-[10px] text-slate-400 mt-0.5">
+                    Dev preview only — uses a local stub checkout until real billing is connected.
+                  </span>
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={adBusy}
+                    onClick={async () => {
+                      setAdBusy(true);
+                      const msg = await onPurchaseRemoveAds();
+                      setAdMessage(msg);
+                      setAdBusy(false);
+                    }}
+                    className="btn-ember clip-game-sm px-4 py-2 text-xs font-display font-bold uppercase flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Crown className="w-3.5 h-3.5" />
+                    <span>{adBusy ? 'Processing…' : 'Remove Ads (One-Time Upgrade)'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={adBusy}
+                    onClick={async () => {
+                      setAdBusy(true);
+                      const msg = await onRestorePurchases();
+                      setAdMessage(msg);
+                      setAdBusy(false);
+                    }}
+                    className="btn-steel rounded-xl px-4 py-2 text-xs font-semibold cursor-pointer"
+                  >
+                    Restore Purchase
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => onSetAdConsent(consentStatus === 'granted' ? 'denied' : 'granted')}
+              className="btn-steel w-full px-3.5 py-2.5 rounded-xl flex items-center justify-between text-xs font-semibold cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-2">
+                <Shield className="w-4 h-4 text-[#38BDF8]" /> Ad Consent ({consentStatus === 'granted' ? 'Allowed' : consentStatus === 'denied' ? 'Declined' : 'Not Set'})
+              </span>
+              <ToggleSwitch on={consentStatus === 'granted'} />
+            </button>
+
+            {adMessage && (
+              <div className="text-[11px] font-mono-num text-[#FFE07D] bg-amber-500/10 border border-[#F5C451]/30 rounded-lg px-3 py-1.5">
+                {adMessage}
+              </div>
+            )}
+          </section>
+
           <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
             <button type="button" onClick={onRestoreDefaults} className="btn-steel flex-1 py-2.5 rounded-xl text-xs font-display font-bold uppercase flex items-center justify-center gap-2 cursor-pointer">
               <RotateCcw className="w-4 h-4 text-[#38BDF8]" /> Restore Defaults
@@ -1903,6 +2003,8 @@ export const OverlayMenus: React.FC<OverlayMenusProps> = ({
             Menu
           </button>
         </div>
+
+        <GoogleAdBanner className="mt-4" showTestPlaceholder />
       </div>
     </div>
   );
