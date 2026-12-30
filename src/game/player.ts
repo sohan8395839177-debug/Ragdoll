@@ -3,6 +3,7 @@ import { RagdollBody } from './physics';
 import { HERO_THEME, RagdollVisual } from './character';
 import { ArrowType, PlatformDef, UpgradeState } from './types';
 import { ARROW_ORDER, ARROW_SPECS } from './weapons';
+import { PlayerSkinSpec } from './worlds';
 
 export class PlayerHero {
   public body: RagdollBody;
@@ -15,7 +16,7 @@ export class PlayerHero {
   public baseDamage = 34;
   public armor = 8;
   public shootingPower = 36;
-  public jumpPower = 14.8;
+  public jumpPower = 18.6;
   public moveSpeed = 6.8;
   public drawSpeed = 1.45;
   public maxArrowCapacity = 15;
@@ -26,15 +27,35 @@ export class PlayerHero {
   public aimAngle = 0.2;
   public hitFlash = 0;
   public coyoteTimer = 0;
+  public airJumpsLeft = 1;
   public reloadCooldown = 0;
   public burnTimer = 0;
   public poisonTimer = 0;
   public freezeTimer = 0;
+  public shieldTimer = 0;
 
-  constructor(spawnX: number, spawnY: number, shadowTex: THREE.CanvasTexture, upgrades: UpgradeState) {
+  constructor(
+    spawnX: number,
+    spawnY: number,
+    shadowTex: THREE.CanvasTexture,
+    upgrades: UpgradeState,
+    initialSkin?: PlayerSkinSpec
+  ) {
     this.body = new RagdollBody(spawnX, spawnY, HERO_THEME.scale, 1);
     this.visual = new RagdollVisual(HERO_THEME, shadowTex);
+    if (initialSkin) this.applySkin(initialSkin);
     this.applyUpgrades(upgrades);
+  }
+
+  public applySkin(skin: PlayerSkinSpec): void {
+    this.visual.applySkinColors({
+      armorColor: skin.armorColor,
+      accentColor: skin.accentColor,
+      capeColor: skin.capeColor,
+      eyeColor: skin.eyeColor,
+      bowWoodColor: skin.bowWoodColor,
+      bowTrimColor: skin.bowTrimColor,
+    });
   }
 
   public applyUpgrades(u: UpgradeState): void {
@@ -58,7 +79,9 @@ export class PlayerHero {
     this.burnTimer = 0;
     this.poisonTimer = 0;
     this.freezeTimer = 0;
+    this.shieldTimer = 0;
     this.reloadCooldown = 0;
+    this.airJumpsLeft = 1;
     this.body.reset(spawnX, spawnY, 1);
     this.visual.clearStuckArrows();
     this.visual.setBowArrowType(this.selectedArrow);
@@ -92,7 +115,7 @@ export class PlayerHero {
   }
 
   public takeDamage(rawDamage: number, hitZoneMultiplier: number): number {
-    if (this.hp <= 0) return 0;
+    if (this.hp <= 0 || this.shieldTimer > 0) return 0;
     // Slight reduction from player armor
     const mitigation = Math.max(0.45, 1 - this.armor / 100);
     const dmg = Math.max(4, Math.round(rawDamage * hitZoneMultiplier * mitigation));
@@ -106,6 +129,7 @@ export class PlayerHero {
 
     if (this.hitFlash > 0) this.hitFlash = Math.max(0, this.hitFlash - dt);
     if (this.reloadCooldown > 0) this.reloadCooldown = Math.max(0, this.reloadCooldown - dt);
+    if (this.shieldTimer > 0) this.shieldTimer = Math.max(0, this.shieldTimer - dt);
 
     // Elemental DoT on player
     if (this.burnTimer > 0) {
@@ -123,21 +147,33 @@ export class PlayerHero {
       this.body.frozenFactor = 1.0;
     }
 
-    // Coyote time makes jumping across floating platforms feel super forgiving
-    if (this.body.grounded) this.coyoteTimer = 0.14;
-    else this.coyoteTimer = Math.max(0, this.coyoteTimer - dt);
+    // Coyote time & air jump reset make platform jumping super responsive
+    if (this.body.grounded) {
+      this.coyoteTimer = 0.2;
+      this.airJumpsLeft = 1;
+    } else {
+      this.coyoteTimer = Math.max(0, this.coyoteTimer - dt);
+    }
 
     if (!this.body.isRagdoll) {
       this.body.moveInput = moveDir;
       this.body.facing = Math.cos(this.aimAngle) >= 0 ? 1 : -1;
       this.body.aimAngle = this.aimAngle;
 
-      if (jumpRequested && this.coyoteTimer > 0 && this.stamina >= 18) {
-        this.body.grounded = true; // allow jump during coyote window
-        if (this.body.jump(this.jumpPower)) {
-          this.stamina -= 18;
-          this.coyoteTimer = 0;
-          jumped = true;
+      if (jumpRequested && this.stamina >= 8) {
+        if (this.coyoteTimer > 0) {
+          this.body.grounded = true;
+          if (this.body.jump(this.jumpPower, false)) {
+            this.stamina = Math.max(0, this.stamina - 10);
+            this.coyoteTimer = 0;
+            jumped = true;
+          }
+        } else if (this.airJumpsLeft > 0 && this.body.rootVy < 6.5) {
+          if (this.body.jump(this.jumpPower * 0.92, true)) {
+            this.stamina = Math.max(0, this.stamina - 10);
+            this.airJumpsLeft--;
+            jumped = true;
+          }
         }
       }
 
@@ -172,6 +208,8 @@ export class PlayerHero {
       burning: this.burnTimer > 0,
       poisoned: this.poisonTimer > 0,
       hitFlash: this.hitFlash,
+      shieldActive: this.shieldTimer > 0,
+      shieldColor: 0x38bdf8,
     });
 
     return jumped;

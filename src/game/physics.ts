@@ -163,13 +163,15 @@ export class RagdollBody {
     this.buildSkeleton(spawnX, spawnY);
   }
 
-  public jump(power: number): boolean {
-    if (!this.grounded || this.isRagdoll || this.stunTimer > 0.15) return false;
+  public jump(power: number, allowAir = false): boolean {
+    if ((!this.grounded && !allowAir) || this.isRagdoll || this.stunTimer > 0.35) return false;
     this.rootVy = power * this.frozenFactor;
     this.grounded = false;
-    // Give legs a crisp upward impulse
+    this.stunTimer = Math.min(this.stunTimer, 0.08);
+    // Give legs and torso a crisp upward impulse for a punchy high jump feel
+    const kick = power * 0.02;
     for (const n of this.nodes) {
-      n.py -= power * 0.015;
+      n.py = n.y + kick;
     }
     return true;
   }

@@ -1,7 +1,8 @@
 import { ArrowType, EnemyType, LevelDef } from './types';
+import { EXPANSION_LEVELS } from './levels_expansion';
 
 /**
- * Exactly 10 progressively challenging, visually distinct fantasy archery arenas.
+ * Exactly 50 progressively challenging, visually distinct fantasy archery arenas across 8 worlds.
  */
 export const LEVELS: LevelDef[] = [
   // LEVEL 1 — TRAINING GROUNDS
@@ -183,29 +184,43 @@ export const LEVELS: LevelDef[] = [
     ambientParticles: 'dust',
   },
 
-  // LEVEL 5 — FROZEN BATTLE
+  // LEVEL 5 — FROZEN BATTLE (WORLD 1 BOSS)
   {
     id: 5,
     name: 'Frozen Battle',
-    subtitle: 'Snowy Mountain & Slippery Ice',
-    difficulty: 'Medium',
+    subtitle: 'Snowy Mountain & Frost Warlord Boss',
+    difficulty: 'Boss',
     biome: 'snow',
-    objective: 'Keep your footing on the slippery ice and defeat the fast ice warriors.',
+    objective: 'Keep your footing on slippery ice and defeat the Frost Warlord.',
     playerSpawn: { x: -11.4, y: 1.0 },
     platforms: [
       { x: -11.0, y: -0.2, z: 0, width: 6.4, height: 1.3, depth: 4, style: 'ice', slippery: true },
       { x: -3.5, y: 1.8, z: 0, width: 5.4, height: 1.1, depth: 3.8, style: 'ice', slippery: true },
       { x: 4.0, y: 0.2, z: 0, width: 5.8, height: 1.3, depth: 4, style: 'ice', slippery: true },
-      { x: 11.4, y: 2.6, z: 0, width: 6.0, height: 1.3, depth: 4.2, style: 'ice', slippery: true },
+      { x: 11.4, y: 2.6, z: 0, width: 6.8, height: 1.3, depth: 4.4, style: 'ice', slippery: true },
     ],
     enemies: [
-      { type: EnemyType.FAST, x: -3.2, y: 2.9, platformIndex: 1, name: 'Frost Runner' },
-      { type: EnemyType.FAST, x: 3.6, y: 1.4, platformIndex: 2, name: 'Ice Stalker' },
-      { type: EnemyType.FAST, x: 10.6, y: 3.8, platformIndex: 3, name: 'Glacier Scout' },
-      { type: EnemyType.FAST, x: 12.6, y: 3.8, platformIndex: 3, name: 'Blizzard Archer' },
+      { type: EnemyType.FAST, x: -3.2, y: 2.9, platformIndex: 1, name: 'Frost Runner', arrowOverride: ArrowType.ICE },
+      { type: EnemyType.FAST, x: 3.6, y: 1.4, platformIndex: 2, name: 'Ice Stalker', arrowOverride: ArrowType.ICE },
+      { type: EnemyType.FAST, x: 10.0, y: 3.8, platformIndex: 3, name: 'Glacier Scout', arrowOverride: ArrowType.ICE },
+      {
+        type: EnemyType.BOSS,
+        x: 12.2,
+        y: 3.9,
+        platformIndex: 3,
+        name: 'Frost Warlord',
+        hpOverride: 440,
+        bossVariant: 'frost_warlord',
+        aggression: 1.08,
+        scaleOverride: 1.72,
+        armorColorOverride: 0x0284c7,
+        accentColorOverride: 0xe0f2fe,
+        capeColorOverride: 0x0c4a6e,
+        eyeColorOverride: 0x7dd3fc,
+      },
     ],
-    coinReward: 200,
-    skullReward: 6,
+    coinReward: 260,
+    skullReward: 8,
     unlockArrowReward: ArrowType.EXPLOSIVE,
     skyTop: '#24416b',
     skyBottom: '#b8dcf0',
@@ -1459,4 +1474,5 @@ export const LEVELS: LevelDef[] = [
     explosiveBoulders: true,
     ambientParticles: 'embers',
   },
+  ...EXPANSION_LEVELS,
 ];

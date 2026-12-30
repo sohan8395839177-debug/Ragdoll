@@ -149,6 +149,10 @@ export class RagdollVisual {
   private joints: Array<{ mesh: THREE.Mesh; idx: number }> = [];
   private statusMaterials: THREE.MeshStandardMaterial[] = [];
   private originalColors: number[] = [];
+  private accentMat!: THREE.MeshStandardMaterial;
+  private eyeMat!: THREE.MeshBasicMaterial;
+  private capeMat: THREE.MeshStandardMaterial | null = null;
+  private featherMats: THREE.MeshStandardMaterial[] = [];
 
   constructor(theme: CharacterTheme, shadowTex: THREE.CanvasTexture, scaleOverride?: number) {
     this.group = new THREE.Group();
@@ -174,6 +178,7 @@ export class RagdollVisual {
       roughness: 0.25,
       metalness: 0.82,
     });
+    this.accentMat = accentMat;
 
     this.statusMaterials = [bodyMat, armorMat];
     this.originalColors = [theme.bodyColor, theme.armorColor];
@@ -257,9 +262,11 @@ export class RagdollVisual {
     quiver.rotation.z = 0.35;
     this.torsoGroup.add(quiver);
     for (let i = 0; i < 3; i++) {
+      const fMat = new THREE.MeshStandardMaterial({ color: theme.accentColor, roughness: 0.65 });
+      this.featherMats.push(fMat);
       const feather = new THREE.Mesh(
         new THREE.BoxGeometry(0.03 * s, 0.12 * s, 0.03 * s),
-        new THREE.MeshStandardMaterial({ color: theme.accentColor, roughness: 0.65 })
+        fMat
       );
       feather.position.set((-0.27 - i * 0.02) * s, 0.35 * s, (0.04 + i * 0.025) * s);
       feather.rotation.z = 0.35;
@@ -274,6 +281,7 @@ export class RagdollVisual {
         roughness: 0.88,
         side: THREE.DoubleSide,
       });
+      this.capeMat = capeMat;
       this.capeMesh = new THREE.Mesh(capeGeo, capeMat);
       this.capeMesh.position.set(-0.24 * s, -0.16 * s, 0);
       this.capeMesh.rotation.y = Math.PI / 2;
@@ -292,6 +300,7 @@ export class RagdollVisual {
     // Glowing or expressive eyes facing +X
     const eyeColor = theme.emissiveEye ?? 0xf4eee0;
     const eyeMat = new THREE.MeshBasicMaterial({ color: eyeColor });
+    this.eyeMat = eyeMat;
     for (const sz of [-0.075, 0.075]) {
       const eye = new THREE.Mesh(new THREE.SphereGeometry(0.03 * s, 6, 6), eyeMat);
       eye.position.set(0.19 * s, 0.03 * s, sz * s);
@@ -581,6 +590,35 @@ export class RagdollVisual {
 
   public setBowArrowType(type: ArrowType): void {
     this.bowRig.setArrowType(type);
+  }
+
+  public applySkinColors(colors: {
+    armorColor: number;
+    accentColor: number;
+    capeColor: number;
+    eyeColor: number;
+    bowWoodColor: number;
+    bowTrimColor: number;
+  }): void {
+    this.originalColors[1] = colors.armorColor;
+    if (this.statusMaterials[1]) {
+      this.statusMaterials[1].color.setHex(colors.armorColor);
+    }
+    this.accentMat.color.setHex(colors.accentColor);
+    if (this.capeMat) this.capeMat.color.setHex(colors.capeColor);
+    this.eyeMat.color.setHex(colors.eyeColor);
+    for (const fm of this.featherMats) fm.color.setHex(colors.accentColor);
+    // Re-tint bow rig wood/trim if exposed on the group
+    this.bowRig.group.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh) {
+        const mesh = obj as THREE.Mesh;
+        if (mesh.userData?.bowRole === 'wood' && (mesh.material as THREE.MeshStandardMaterial).color) {
+          (mesh.material as THREE.MeshStandardMaterial).color.setHex(colors.bowWoodColor);
+        } else if (mesh.userData?.bowRole === 'trim' && (mesh.material as THREE.MeshStandardMaterial).color) {
+          (mesh.material as THREE.MeshStandardMaterial).color.setHex(colors.bowTrimColor);
+        }
+      }
+    });
   }
 
   private disposeMeshTree(root: THREE.Object3D): void {

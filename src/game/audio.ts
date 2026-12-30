@@ -9,6 +9,7 @@ export class SoundEngine {
   private musicTimer: number | null = null;
   private musicNoteIdx = 0;
   private muted = false;
+  private adPaused = false;
   private sfxVolume = 0.85;
   private musicVolume = 0.45;
   private lastDrawSound = 0;
@@ -52,14 +53,22 @@ export class SoundEngine {
     else if (this.musicVolume <= 0.01) this.stopMusicLoop();
   }
 
+  public setAdPaused(paused: boolean): void {
+    this.adPaused = paused;
+    this.syncGains();
+    if (paused) this.stopMusicLoop();
+    else if (!this.muted && this.musicVolume > 0.01) this.ensureMusicLoop();
+  }
+
   private syncGains(): void {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
+    const silent = this.muted || this.adPaused;
     if (this.sfxBus) {
-      this.sfxBus.gain.setTargetAtTime(this.muted ? 0 : this.sfxVolume, now, 0.03);
+      this.sfxBus.gain.setTargetAtTime(silent ? 0 : this.sfxVolume, now, 0.03);
     }
     if (this.musicBus) {
-      this.musicBus.gain.setTargetAtTime(this.muted ? 0 : this.musicVolume * 0.14, now, 0.08);
+      this.musicBus.gain.setTargetAtTime(silent ? 0 : this.musicVolume * 0.14, now, 0.08);
     }
   }
 
@@ -84,11 +93,11 @@ export class SoundEngine {
   }
 
   private ensureMusicLoop(): void {
-    if (this.musicTimer !== null || this.muted || this.musicVolume <= 0.01 || !this.ctx || !this.musicBus) return;
+    if (this.musicTimer !== null || this.muted || this.adPaused || this.musicVolume <= 0.01 || !this.ctx || !this.musicBus) return;
     // Soft medieval Dorian harp arpeggio loop (D3, F3, A3, C4, D4, C4, A3, G3)
     const notes = [146.83, 174.61, 220.0, 261.63, 293.66, 261.63, 220.0, 196.0];
     const playStep = () => {
-      if (this.muted || !this.ctx || !this.musicBus || this.ctx.state !== 'running') return;
+      if (this.muted || this.adPaused || !this.ctx || !this.musicBus || this.ctx.state !== 'running') return;
       const now = this.ctx.currentTime;
       const freq = notes[this.musicNoteIdx % notes.length];
       this.musicNoteIdx++;

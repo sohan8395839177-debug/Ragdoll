@@ -13,9 +13,31 @@ export enum ArrowType {
   PIERCING = 'piercing',
   HOMING = 'homing',
   EMPEROR = 'emperor',
+  RAINBOW = 'rainbow',
+  KNIFE = 'knife',
+  BULLET = 'bullet',
+  SWORD = 'sword',
+  BOMB = 'bomb',
+  DYNAMITE = 'dynamite',
+  AXE = 'axe',
+  DRAGON = 'dragon',
+  LASER = 'laser',
+  SHADOW = 'shadow',
+  COSMIC = 'cosmic',
+  GOD = 'god',
 }
 
+export type PlayerSkinId =
+  | 'classic'
+  | 'monster_slayer'
+  | 'dragon_knight'
+  | 'cyber_sentinel'
+  | 'dark_god'
+  | 'cosmic_ranger'
+  | 'supreme_gold';
+
 export type AppleType = 'red' | 'green' | 'golden';
+export type BattleEnergyType = 'diamond' | 'fire_bomb' | 'stone' | 'rain';
 
 export enum EnemyType {
   BASIC = 'basic',
@@ -33,6 +55,7 @@ export enum GamePhase {
   ARMORY = 'armory',
   UPGRADES = 'upgrades',
   DAILY_REWARDS = 'daily_rewards',
+  ACHIEVEMENTS = 'achievements',
   SETTINGS = 'settings',
   PLAYING = 'playing',
   PAUSED = 'paused',
@@ -61,9 +84,37 @@ export type BiomeType =
   | 'demon'
   | 'titan_war'
   | 'sky_apocalypse'
-  | 'emperor';
+  | 'emperor'
+  | 'monster_forest'
+  | 'skeleton_empire'
+  | 'venom_valley'
+  | 'blood_castle'
+  | 'monster_apocalypse'
+  | 'dragon_mountain'
+  | 'shadow_realm'
+  | 'dragon_kingdom'
+  | 'dragon_apocalypse'
+  | 'robot_city'
+  | 'cyber_battlefield'
+  | 'machine_empire'
+  | 'alien_invasion'
+  | 'cyber_apocalypse'
+  | 'fallen_heaven'
+  | 'chaos_realm'
+  | 'apocalypse_realm'
+  | 'sky_kingdom'
+  | 'space_battlefield'
+  | 'infinite_dragons'
+  | 'shadow_apocalypse'
+  | 'world_destroyer'
+  | 'legendary_arena'
+  | 'immortal_kingdom'
+  | 'dragon_god_realm'
+  | 'infinite_darkness'
+  | 'final_apocalypse';
 
 export type BossVariant =
+  | 'frost_warlord'
   | 'dark_knight'
   | 'dragon'
   | 'hellfire'
@@ -75,7 +126,34 @@ export type BossVariant =
   | 'demon_king'
   | 'twin_titan'
   | 'sky_emperor'
-  | 'ultimate_emperor';
+  | 'ultimate_emperor'
+  | 'spider_king'
+  | 'bone_emperor'
+  | 'poison_hydra'
+  | 'vampire_lord'
+  | 'mega_monster'
+  | 'fire_dragon'
+  | 'shadow_dragon'
+  | 'dragon_lord'
+  | 'ancient_dragon_god'
+  | 'metal_warrior'
+  | 'laser_titan'
+  | 'mega_mech'
+  | 'alien_commander'
+  | 'ultimate_robot'
+  | 'stone_titan'
+  | 'dark_angel'
+  | 'chaos_god'
+  | 'destroyer_god'
+  | 'cosmic_titan'
+  | 'three_headed_dragon'
+  | 'shadow_emperor'
+  | 'world_eater'
+  | 'war_god'
+  | 'immortal_king'
+  | 'dragon_god'
+  | 'dark_god_emperor'
+  | 'supreme_god';
 
 export interface PlatformDef {
   x: number;
@@ -151,7 +229,12 @@ export interface LevelDef {
     | 'Extreme'
     | 'Apocalypse'
     | 'Nightmare'
-    | 'Ultimate';
+    | 'Ultimate'
+    | 'Mythic'
+    | 'Cosmic'
+    | 'Godlike'
+    | 'Supreme';
+  worldId?: number;
   biome: BiomeType;
   objective: string;
   playerSpawn: { x: number; y: number };
@@ -164,6 +247,7 @@ export interface LevelDef {
   skullReward: number;
   unlockArrowReward?: ArrowType;
   unlockArrowRewards?: ArrowType[];
+  skinReward?: PlayerSkinId;
   championTitle?: string;
   skyTop: string;
   skyBottom: string;
@@ -204,6 +288,11 @@ export interface SaveData {
   upgrades: UpgradeState;
   unlockedArrows: ArrowType[];
   unlockedTitles?: string[];
+  selectedTitle?: string | null;
+  unlockedSkins?: PlayerSkinId[];
+  selectedSkin?: PlayerSkinId;
+  rewardedLevels?: number[];
+  rewardedWorlds?: number[];
   ammo: Record<ArrowType, number>;
   muted: boolean;
   showTrajectory: boolean;
@@ -213,6 +302,10 @@ export interface SaveData {
   cameraSensitivity: number;
   controlSensitivity: number;
   mobileControlsMode: MobileControlsMode;
+  showDamageNumbers?: boolean;
+  cameraShakeEnabled?: boolean;
+  mobileButtonScale?: number;
+  uiScale?: number;
   playerName: string;
   xp: number;
   lastDailyClaim: string | null;
@@ -282,6 +375,13 @@ export interface GameSnapshot {
   newlyUnlockedArrow: ArrowType | null;
   newlyUnlockedArrows: ArrowType[];
   newlyUnlockedTitle: string | null;
+  newlyUnlockedSkin: PlayerSkinId | null;
+  newlyCompletedWorldName: string | null;
+  isFirstClear: boolean;
+  victoryDoubleClaimed: boolean;
+  reviveUsedThisLevel: boolean;
+  unlockedSkins: PlayerSkinId[];
+  selectedSkin: PlayerSkinId;
   enemiesRemaining: number;
   totalEnemies: number;
   currentWave: number;
@@ -308,6 +408,10 @@ export interface GameSnapshot {
   cameraSensitivity: number;
   controlSensitivity: number;
   mobileControlsMode: MobileControlsMode;
+  showDamageNumbers: boolean;
+  cameraShakeEnabled: boolean;
+  mobileButtonScale: number;
+  uiScale: number;
   playerName: string;
   playerTitle: string | null;
   playerLevel: number;
@@ -319,6 +423,8 @@ export interface GameSnapshot {
   critFlashKey: number;
   lightningFlashKey: number;
   slowMoActive: boolean;
+  diamondShieldTimer: number;
+  rainStormTimer: number;
   floatingDamages: FloatingDamage[];
   enemyTags: EnemyHealthTag[];
   saveData: SaveData;

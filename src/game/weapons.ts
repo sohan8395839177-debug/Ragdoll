@@ -24,6 +24,10 @@ export interface ArrowSpec {
   homing?: boolean;
   rapid?: boolean;
   legendary?: boolean;
+  spin?: boolean;
+  rainbow?: boolean;
+  blastRadius?: number;
+  chainBlasts?: number;
   description: string;
 }
 
@@ -301,10 +305,284 @@ export const ARROW_SPECS: Record<ArrowType, ArrowSpec> = {
     legendary: true,
     description: 'Supreme golden-black imperial volley: homing, piercing, rapid & explosive.',
   },
+  [ArrowType.RAINBOW]: {
+    type: ArrowType.RAINBOW,
+    label: 'Rainbow Prism Arrow',
+    shortLabel: 'Color',
+    damageMultiplier: 1.38,
+    knockbackMultiplier: 1.35,
+    speedMultiplier: 1.15,
+    gravityMultiplier: 0.85,
+    armorPierce: 18,
+    color: 0xf472b6,
+    glowHex: '#f472b6',
+    trailColor: 0x38bdf8,
+    costCoins: 0,
+    costSkulls: 0,
+    unlockSkulls: 0,
+    unlockLevel: 0,
+    infinite: true,
+    rainbow: true,
+    shotCount: 3,
+    spreadStep: 0.055,
+    description: 'Infinite multi-color prismatic volley cycling through fire, ice, shock & arcane trails.',
+  },
+  [ArrowType.KNIFE]: {
+    type: ArrowType.KNIFE,
+    label: 'Throwing Knife',
+    shortLabel: 'Knife',
+    damageMultiplier: 1.35,
+    knockbackMultiplier: 1.05,
+    speedMultiplier: 1.32,
+    gravityMultiplier: 0.72,
+    armorPierce: 26,
+    color: 0xe2e8f0,
+    glowHex: '#ef4444',
+    trailColor: 0xf87171,
+    costCoins: 45,
+    costSkulls: 2,
+    unlockSkulls: 0,
+    unlockLevel: 0,
+    spin: true,
+    rapid: true,
+    pierces: true,
+    shotCount: 2,
+    spreadStep: 0.05,
+    description: 'Twin razor-sharp spinning steel knives that slice straight through enemies.',
+  },
+  [ArrowType.BULLET]: {
+    type: ArrowType.BULLET,
+    label: 'Blaster Gun',
+    shortLabel: 'Gun',
+    damageMultiplier: 0.92,
+    knockbackMultiplier: 0.95,
+    speedMultiplier: 1.65,
+    gravityMultiplier: 0.12,
+    armorPierce: 22,
+    color: 0xfacc15,
+    glowHex: '#facc15',
+    trailColor: 0xfef08a,
+    costCoins: 55,
+    costSkulls: 3,
+    unlockSkulls: 0,
+    unlockLevel: 0,
+    rapid: true,
+    shotCount: 3,
+    spreadStep: 0.032,
+    description: 'Rapid 3-round golden blaster burst with blazing speed and laser-flat arc.',
+  },
+  [ArrowType.SWORD]: {
+    type: ArrowType.SWORD,
+    label: 'Royal Greatsword',
+    shortLabel: 'Sword',
+    damageMultiplier: 1.95,
+    knockbackMultiplier: 2.0,
+    speedMultiplier: 1.08,
+    gravityMultiplier: 0.85,
+    armorPierce: 35,
+    color: 0x60a5fa,
+    glowHex: '#60a5fa',
+    trailColor: 0x93c5fd,
+    costCoins: 65,
+    costSkulls: 3,
+    unlockSkulls: 0,
+    unlockLevel: 0,
+    spin: true,
+    pierces: true,
+    legendary: true,
+    description: 'Hurled spinning broadsword that cleaves cleanly through armored enemies.',
+  },
+  [ArrowType.BOMB]: {
+    type: ArrowType.BOMB,
+    label: 'Iron Bomb',
+    shortLabel: 'Bomb',
+    damageMultiplier: 2.15,
+    knockbackMultiplier: 2.8,
+    speedMultiplier: 0.78,
+    gravityMultiplier: 1.18,
+    armorPierce: 30,
+    color: 0xff5a1f,
+    glowHex: '#ff5a1f',
+    trailColor: 0xfb923c,
+    costCoins: 70,
+    costSkulls: 3,
+    unlockSkulls: 0,
+    unlockLevel: 0,
+    spin: true,
+    blastRadius: 4.9,
+    description: 'Heavy lobbed iron bomb causing a massive fiery shockwave explosion.',
+  },
+  [ArrowType.DYNAMITE]: {
+    type: ArrowType.DYNAMITE,
+    label: 'Dynamite TNT',
+    shortLabel: 'TNT',
+    damageMultiplier: 1.9,
+    knockbackMultiplier: 2.6,
+    speedMultiplier: 0.84,
+    gravityMultiplier: 1.12,
+    armorPierce: 28,
+    color: 0xef4444,
+    glowHex: '#ef4444',
+    trailColor: 0xfde047,
+    costCoins: 80,
+    costSkulls: 4,
+    unlockSkulls: 0,
+    unlockLevel: 0,
+    spin: true,
+    blastRadius: 4.2,
+    chainBlasts: 3,
+    legendary: true,
+    description: 'Strapped TNT dynamite bundle that unleashes triple chain explosions!',
+  },
+  [ArrowType.AXE]: {
+    type: ArrowType.AXE,
+    label: 'Battle Axe',
+    shortLabel: 'Axe',
+    damageMultiplier: 2.25,
+    knockbackMultiplier: 3.1,
+    speedMultiplier: 0.94,
+    gravityMultiplier: 1.04,
+    armorPierce: 42,
+    color: 0xf97316,
+    glowHex: '#fb923c',
+    trailColor: 0xfdba74,
+    costCoins: 75,
+    costSkulls: 3,
+    unlockSkulls: 0,
+    unlockLevel: 0,
+    spin: true,
+    pierces: true,
+    legendary: true,
+    description: 'Massive spinning double-headed war axe with devastating armor shred.',
+  },
+  [ArrowType.DRAGON]: {
+    type: ArrowType.DRAGON,
+    label: 'Dragon Bow',
+    shortLabel: 'Dragon',
+    damageMultiplier: 1.72,
+    knockbackMultiplier: 2.2,
+    speedMultiplier: 1.18,
+    gravityMultiplier: 0.72,
+    armorPierce: 38,
+    color: 0xff5a1f,
+    glowHex: '#ff5a1f',
+    trailColor: 0xff8c2a,
+    costCoins: 140,
+    costSkulls: 6,
+    unlockSkulls: 20,
+    unlockLevel: 30,
+    shotCount: 3,
+    spreadStep: 0.072,
+    blastRadius: 3.6,
+    legendary: true,
+    description: 'Unleashes three scorching dragon-fang arrows that ignite and detonate on impact.',
+  },
+  [ArrowType.LASER]: {
+    type: ArrowType.LASER,
+    label: 'Laser Bow',
+    shortLabel: 'Laser',
+    damageMultiplier: 1.62,
+    knockbackMultiplier: 1.55,
+    speedMultiplier: 1.92,
+    gravityMultiplier: 0.05,
+    armorPierce: 60,
+    color: 0x22d3ee,
+    glowHex: '#22d3ee',
+    trailColor: 0x67e8f9,
+    costCoins: 150,
+    costSkulls: 6,
+    unlockSkulls: 22,
+    unlockLevel: 35,
+    rapid: true,
+    pierces: true,
+    shotCount: 2,
+    spreadStep: 0.032,
+    legendary: true,
+    description: 'Blazing twin neon beam bolts with near-zero drop that pierce armor and chain shock.',
+  },
+  [ArrowType.SHADOW]: {
+    type: ArrowType.SHADOW,
+    label: 'Shadow Bow',
+    shortLabel: 'Shadow',
+    damageMultiplier: 1.82,
+    knockbackMultiplier: 1.95,
+    speedMultiplier: 1.32,
+    gravityMultiplier: 0.3,
+    armorPierce: 55,
+    color: 0xa855f7,
+    glowHex: '#a855f7',
+    trailColor: 0xc084fc,
+    costCoins: 165,
+    costSkulls: 7,
+    unlockSkulls: 26,
+    unlockLevel: 40,
+    homing: true,
+    pierces: true,
+    shotCount: 2,
+    spreadStep: 0.068,
+    legendary: true,
+    description: 'Twin dark-realm seeker arrows that bend toward targets and slice straight through shields.',
+  },
+  [ArrowType.COSMIC]: {
+    type: ArrowType.COSMIC,
+    label: 'Cosmic Bow',
+    shortLabel: 'Cosmic',
+    damageMultiplier: 1.96,
+    knockbackMultiplier: 2.35,
+    speedMultiplier: 1.4,
+    gravityMultiplier: 0.18,
+    armorPierce: 65,
+    color: 0x38bdf8,
+    glowHex: '#38bdf8',
+    trailColor: 0x818cf8,
+    costCoins: 185,
+    costSkulls: 8,
+    unlockSkulls: 30,
+    unlockLevel: 45,
+    homing: true,
+    rapid: true,
+    shotCount: 3,
+    spreadStep: 0.065,
+    blastRadius: 3.9,
+    legendary: true,
+    description: 'Starfall triple volley of homing cosmic lances that trigger lightning and stardust blasts.',
+  },
+  [ArrowType.GOD]: {
+    type: ArrowType.GOD,
+    label: 'Legendary God Bow',
+    shortLabel: 'God',
+    damageMultiplier: 2.35,
+    knockbackMultiplier: 2.9,
+    speedMultiplier: 1.55,
+    gravityMultiplier: 0.12,
+    armorPierce: 85,
+    color: 0xffd700,
+    glowHex: '#ffd700',
+    trailColor: 0xfef08a,
+    costCoins: 240,
+    costSkulls: 10,
+    unlockSkulls: 45,
+    unlockLevel: 50,
+    shotCount: 5,
+    spreadStep: 0.072,
+    homing: true,
+    pierces: true,
+    rapid: true,
+    blastRadius: 4.4,
+    legendary: true,
+    description: 'Ultimate five-arrow golden divine volley combining homing, piercing, lightning & explosions.',
+  },
 };
 
 export const ARROW_ORDER: ArrowType[] = [
   ArrowType.NORMAL,
+  ArrowType.RAINBOW,
+  ArrowType.KNIFE,
+  ArrowType.BULLET,
+  ArrowType.SWORD,
+  ArrowType.BOMB,
+  ArrowType.DYNAMITE,
+  ArrowType.AXE,
   ArrowType.FIRE,
   ArrowType.ICE,
   ArrowType.ELECTRIC,
@@ -318,6 +596,11 @@ export const ARROW_ORDER: ArrowType[] = [
   ArrowType.PIERCING,
   ArrowType.HOMING,
   ArrowType.EMPEROR,
+  ArrowType.DRAGON,
+  ArrowType.LASER,
+  ArrowType.SHADOW,
+  ArrowType.COSMIC,
+  ArrowType.GOD,
 ];
 
 /**
@@ -326,6 +609,284 @@ export const ARROW_ORDER: ArrowType[] = [
 export function buildArrowMesh(type: ArrowType, scale = 1): THREE.Group {
   const spec = ARROW_SPECS[type];
   const group = new THREE.Group();
+
+  // Bespoke 3D weapon silhouettes (Knife, Bullet, Sword, Bomb, Dynamite, Battle Axe)
+  if (type === ArrowType.KNIFE) {
+    const bladeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, emissive: 0x334155, emissiveIntensity: 0.2, roughness: 0.14, metalness: 0.96 });
+    const gripMat = new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.72 });
+    const guardMat = new THREE.MeshStandardMaterial({ color: 0xd9a841, roughness: 0.25, metalness: 0.9 });
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.14, 0.032), bladeMat);
+    blade.position.x = 0.2;
+    group.add(blade);
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.26, 4).rotateZ(-Math.PI / 2), bladeMat);
+    tip.scale.set(1, 0.9, 0.3);
+    tip.position.x = 0.65;
+    group.add(tip);
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.28, 0.09), guardMat);
+    guard.position.x = -0.15;
+    group.add(guard);
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.048, 0.36, 8).rotateZ(Math.PI / 2), gripMat);
+    handle.position.x = -0.35;
+    group.add(handle);
+    group.scale.setScalar(scale * 1.15);
+    return group;
+  }
+
+  if (type === ArrowType.BULLET) {
+    const brassMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.85, roughness: 0.18, metalness: 0.94 });
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xfef9c3 });
+    const casing = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.34, 10).rotateZ(Math.PI / 2), brassMat);
+    casing.position.x = -0.08;
+    group.add(casing);
+    const slug = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.28, 10).rotateZ(-Math.PI / 2), brassMat);
+    slug.position.x = 0.22;
+    group.add(slug);
+    const tracer = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.04, 0.04), coreMat);
+    tracer.position.x = -0.35;
+    group.add(tracer);
+    group.scale.setScalar(scale * 1.25);
+    return group;
+  }
+
+  if (type === ArrowType.SWORD) {
+    const steelMat = new THREE.MeshStandardMaterial({ color: 0xdbeafe, emissive: 0x3b82f6, emissiveIntensity: 0.45, roughness: 0.12, metalness: 0.98 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.22, metalness: 0.92 });
+    const gripMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.78 });
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.17, 0.042), steelMat);
+    blade.position.x = 0.22;
+    group.add(blade);
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.125, 0.32, 4).rotateZ(-Math.PI / 2), steelMat);
+    tip.scale.set(1, 0.95, 0.35);
+    tip.position.x = 0.9;
+    group.add(tip);
+    const crossguard = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.52, 0.12), goldMat);
+    crossguard.position.x = -0.31;
+    group.add(crossguard);
+    const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.048, 0.36, 8).rotateZ(Math.PI / 2), gripMat);
+    hilt.position.x = -0.52;
+    group.add(hilt);
+    const pommel = new THREE.Mesh(new THREE.OctahedronGeometry(0.085, 0), goldMat);
+    pommel.position.x = -0.73;
+    group.add(pommel);
+    group.scale.setScalar(scale * 1.05);
+    return group;
+  }
+
+  if (type === ArrowType.BOMB) {
+    const ironMat = new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.35, metalness: 0.85 });
+    const glowMat = new THREE.MeshStandardMaterial({ color: 0xff5a1f, emissive: 0xff3b00, emissiveIntensity: 1.85, roughness: 0.2 });
+    const sparkMat = new THREE.MeshBasicMaterial({ color: 0xfde047 });
+    const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 12), ironMat);
+    group.add(sphere);
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.032, 8, 18), glowMat);
+    group.add(band);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 0.14, 10), ironMat);
+    cap.position.y = 0.32;
+    group.add(cap);
+    const fuse = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.2, 6), new THREE.MeshStandardMaterial({ color: 0xc29c6d, roughness: 0.9 }));
+    fuse.position.set(0.05, 0.45, 0);
+    fuse.rotation.z = -0.45;
+    group.add(fuse);
+    const spark = new THREE.Mesh(new THREE.OctahedronGeometry(0.085, 0), sparkMat);
+    spark.position.set(0.11, 0.56, 0);
+    group.add(spark);
+    group.scale.setScalar(scale * 1.05);
+    return group;
+  }
+
+  if (type === ArrowType.DYNAMITE) {
+    const tntMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, emissive: 0x7f1d1d, emissiveIntensity: 0.45, roughness: 0.52 });
+    const bandMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.35, metalness: 0.85 });
+    const sparkMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+    for (const [oy, oz] of [[0.08, 0], [-0.06, 0.08], [-0.06, -0.08]] as const) {
+      const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.72, 10).rotateZ(Math.PI / 2), tntMat);
+      stick.position.set(0, oy, oz);
+      group.add(stick);
+    }
+    for (const bx of [-0.18, 0.18]) {
+      const strap = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.165, 0.06, 12).rotateZ(Math.PI / 2), bandMat);
+      strap.position.x = bx;
+      group.add(strap);
+    }
+    const fuse = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.24, 6).rotateZ(-0.9), new THREE.MeshStandardMaterial({ color: 0xd6d3d1 }));
+    fuse.position.set(-0.44, 0.12, 0);
+    group.add(fuse);
+    const spark = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), sparkMat);
+    spark.position.set(-0.55, 0.22, 0);
+    group.add(spark);
+    group.scale.setScalar(scale * 1.12);
+    return group;
+  }
+
+  if (type === ArrowType.AXE) {
+    const haftMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.78 });
+    const steelMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, emissive: 0xf97316, emissiveIntensity: 0.28, roughness: 0.2, metalness: 0.94 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.25, metalness: 0.9 });
+    const haft = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.048, 1.24, 8), haftMat);
+    haft.position.y = -0.04;
+    group.add(haft);
+    const collar = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.2, 0.12), goldMat);
+    collar.position.y = 0.34;
+    group.add(collar);
+    for (const sx of [-1, 1]) {
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.44, 0.045), steelMat);
+      blade.position.set(sx * 0.26, 0.34, 0);
+      group.add(blade);
+      const edge = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.036, 12, 1, false, 0, Math.PI).rotateX(Math.PI / 2), steelMat);
+      edge.position.set(sx * 0.42, 0.34, 0);
+      edge.rotation.z = sx > 0 ? -Math.PI / 2 : Math.PI / 2;
+      group.add(edge);
+    }
+    group.scale.setScalar(scale * 1.05);
+    return group;
+  }
+
+  if (type === ArrowType.RAINBOW) {
+    const rainbowColors = [0xff3b30, 0xff9500, 0xffea00, 0x34d399, 0x38bdf8, 0xc084fc];
+    const segLen = 1.14 / rainbowColors.length;
+    rainbowColors.forEach((col, idx) => {
+      const segGeo = new THREE.CylinderGeometry(0.028, 0.026, segLen + 0.01, 7).rotateZ(Math.PI / 2);
+      const segMat = new THREE.MeshStandardMaterial({
+        color: col,
+        emissive: col,
+        emissiveIntensity: 0.72,
+        roughness: 0.25,
+        metalness: 0.45,
+      });
+      const seg = new THREE.Mesh(segGeo, segMat);
+      seg.position.x = -0.52 + idx * segLen + segLen * 0.5;
+      group.add(seg);
+    });
+    const tipMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0xec4899,
+      emissiveIntensity: 1.5,
+      roughness: 0.12,
+      metalness: 0.85,
+    });
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.088, 0.28, 5).rotateZ(-Math.PI / 2), tipMat);
+    tip.position.x = 0.68;
+    group.add(tip);
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.016, 6, 16), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+    halo.rotation.y = Math.PI / 2;
+    halo.position.x = 0.48;
+    group.add(halo);
+    const vaneColors = [0xff3b30, 0x34d399, 0x38bdf8];
+    const vaneGeo = new THREE.BoxGeometry(0.26, 0.088, 0.014);
+    for (let i = 0; i < 3; i++) {
+      const vane = new THREE.Mesh(vaneGeo, new THREE.MeshBasicMaterial({ color: vaneColors[i] }));
+      const ang = (i * Math.PI * 2) / 3;
+      vane.position.set(-0.44, Math.cos(ang) * 0.052, Math.sin(ang) * 0.052);
+      vane.rotation.x = ang;
+      group.add(vane);
+    }
+    group.scale.setScalar(scale * 1.06);
+    return group;
+  }
+
+  if (type === ArrowType.DRAGON) {
+    const scaleMat = new THREE.MeshStandardMaterial({ color: 0x3b0f0c, emissive: 0xff3b00, emissiveIntensity: 0.55, roughness: 0.25, metalness: 0.72 });
+    const fireMat = new THREE.MeshStandardMaterial({ color: 0xffb347, emissive: 0xff5a1f, emissiveIntensity: 1.9, roughness: 0.15 });
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.028, 1.2, 6).rotateZ(Math.PI / 2), scaleMat);
+    group.add(shaft);
+    const fang = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.36, 5).rotateZ(-Math.PI / 2), fireMat);
+    fang.position.x = 0.68;
+    group.add(fang);
+    for (const sy of [-1, 1]) {
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.075, 0.022), fireMat);
+      wing.position.set(0.42, sy * 0.11, 0);
+      wing.rotation.z = sy * -0.58;
+      group.add(wing);
+    }
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.11, 0.018), fireMat);
+    tail.position.x = -0.46;
+    group.add(tail);
+    group.scale.setScalar(scale * 1.12);
+    return group;
+  }
+
+  if (type === ArrowType.LASER) {
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe });
+    const glowMat = new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x06b6d4, emissiveIntensity: 2.2, transparent: true, opacity: 0.85, roughness: 0.1 });
+    const core = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 1.55, 8).rotateZ(Math.PI / 2), coreMat);
+    group.add(core);
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.048, 1.48, 8).rotateZ(Math.PI / 2), glowMat);
+    group.add(beam);
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.28, 8).rotateZ(-Math.PI / 2), coreMat);
+    tip.position.x = 0.78;
+    group.add(tip);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.018, 6, 16), glowMat);
+    ring.rotation.y = Math.PI / 2;
+    ring.position.x = 0.36;
+    group.add(ring);
+    group.scale.setScalar(scale * 1.14);
+    return group;
+  }
+
+  if (type === ArrowType.SHADOW) {
+    const voidMat = new THREE.MeshStandardMaterial({ color: 0x0f071f, emissive: 0x581c87, emissiveIntensity: 0.65, roughness: 0.2, metalness: 0.9 });
+    const edgeMat = new THREE.MeshStandardMaterial({ color: 0xe879f9, emissive: 0xa855f7, emissiveIntensity: 2.0, roughness: 0.14 });
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.022, 1.24, 6).rotateZ(Math.PI / 2), voidMat);
+    group.add(shaft);
+    const blade = new THREE.Mesh(new THREE.OctahedronGeometry(0.125, 0), edgeMat);
+    blade.scale.set(2.0, 0.72, 0.45);
+    blade.position.x = 0.64;
+    group.add(blade);
+    for (const sy of [-1, 1]) {
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.06, 0.016), edgeMat);
+      fin.position.set(-0.38, sy * 0.085, 0);
+      fin.rotation.z = sy * 0.32;
+      group.add(fin);
+    }
+    group.scale.setScalar(scale * 1.1);
+    return group;
+  }
+
+  if (type === ArrowType.COSMIC) {
+    const starMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, emissive: 0x38bdf8, emissiveIntensity: 2.1, roughness: 0.1 });
+    const nebulaMat = new THREE.MeshStandardMaterial({ color: 0x818cf8, emissive: 0x6366f1, emissiveIntensity: 1.5, roughness: 0.18 });
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.024, 1.28, 8).rotateZ(Math.PI / 2), nebulaMat);
+    group.add(shaft);
+    const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.13, 0), starMat);
+    crystal.scale.set(1.65, 0.85, 0.85);
+    crystal.position.x = 0.68;
+    group.add(crystal);
+    const ringA = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.016, 6, 18), starMat);
+    ringA.rotation.set(0.6, Math.PI / 2, 0);
+    ringA.position.x = 0.42;
+    const ringB = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.016, 6, 18), nebulaMat);
+    ringB.rotation.set(-0.6, Math.PI / 2, 0.8);
+    ringB.position.x = 0.42;
+    group.add(ringA, ringB);
+    group.scale.setScalar(scale * 1.14);
+    return group;
+  }
+
+  if (type === ArrowType.GOD) {
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0xf59e0b, emissiveIntensity: 1.9, roughness: 0.1, metalness: 0.96 });
+    const onyxMat = new THREE.MeshStandardMaterial({ color: 0x110c0a, emissive: 0xd97706, emissiveIntensity: 0.35, roughness: 0.2, metalness: 0.92 });
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xfffef0 });
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.03, 1.4, 8).rotateZ(Math.PI / 2), onyxMat);
+    group.add(shaft);
+    const spear = new THREE.Mesh(new THREE.ConeGeometry(0.115, 0.44, 4).rotateZ(-Math.PI / 2), goldMat);
+    spear.position.x = 0.78;
+    group.add(spear);
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.095, 0), coreMat);
+    core.position.x = 0.52;
+    group.add(core);
+    for (const sy of [-1, 1]) {
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.068, 0.024), goldMat);
+      wing.position.set(0.42, sy * 0.14, 0);
+      wing.rotation.z = sy * -0.52;
+      group.add(wing);
+    }
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.02, 8, 22), goldMat);
+    halo.rotation.y = Math.PI / 2;
+    halo.position.x = 0.32;
+    group.add(halo);
+    group.scale.setScalar(scale * 1.18);
+    return group;
+  }
 
   const isHeavy = type === ArrowType.HEAVY;
   const shaftRadius = isHeavy ? 0.036 : 0.022;
@@ -587,6 +1148,7 @@ export function buildBowRig(woodColor = 0x6f4321, trimColor = 0xd6a648, scale = 
   });
   const limbMesh = new THREE.Mesh(limbGeo, limbMat);
   limbMesh.castShadow = true;
+  limbMesh.userData.bowRole = 'wood';
   group.add(limbMesh);
 
   // Leather grip riser
@@ -606,10 +1168,12 @@ export function buildBowRig(woodColor = 0x6f4321, trimColor = 0xd6a648, scale = 
     const tip = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.12, 6), trimMat);
     tip.position.set(-0.23, sy * 0.84, 0);
     tip.rotation.z = sy > 0 ? 0.55 : Math.PI - 0.55;
+    tip.userData.bowRole = 'trim';
     group.add(tip);
 
     const guard = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.05, 8), trimMat);
     guard.position.set(0.105, sy * 0.16, 0);
+    guard.userData.bowRole = 'trim';
     group.add(guard);
   }
 

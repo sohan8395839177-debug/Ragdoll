@@ -10,10 +10,18 @@ import {
   GameSnapshot,
   GraphicsQuality,
   MobileControlsMode,
+  PlayerSkinId,
   UpgradeState,
 } from './game/types';
 import { GameHUD } from './components/GameHUD';
 import { OverlayMenus } from './components/OverlayMenus';
+import { AdOverlay } from './components/AdOverlay';
+import {
+  AdRequest,
+  adsManager,
+  getBonusAdRemainingCooldown,
+  markBonusAdClaimed,
+} from './game/adsManager';
 
 export default function App() {
   const mountRef = useRef<HTMLDivElement | null>(null);
@@ -22,6 +30,10 @@ export default function App() {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showLoader, setShowLoader] = useState(true);
   const [loaderFading, setLoaderFading] = useState(false);
+  const [activeAd, setActiveAd] = useState<AdRequest | null>(null);
+  const [bonusAdCooldown, setBonusAdCooldown] = useState<number>(() =>
+    getBonusAdRemainingCooldown(),
+  );
 
   useEffect(() => {
     const container = mountRef.current;
@@ -39,19 +51,106 @@ export default function App() {
     const fadeTimer = window.setTimeout(() => setLoaderFading(true), 550);
     const hideTimer = window.setTimeout(() => setShowLoader(false), 1080);
 
+    adsManager.setFallbackListener((req) => setActiveAd(req));
+    adsManager.init(false);
+
     return () => {
+      adsManager.setFallbackListener(null);
       window.clearTimeout(fadeTimer);
       window.clearTimeout(hideTimer);
       document.removeEventListener('fullscreenchange', onFsChange);
+      document.documentElement.style.fontSize = '';
       engine.dispose();
       engineRef.current = null;
     };
   }, []);
 
+  useEffect(() => {
+    if (snap) {
+      adsManager.syncSound(snap.muted);
+    }
+  }, [snap?.muted]);
+
+  useEffect(() => {
+    if (bonusAdCooldown <= 0) return;
+    const id = window.setInterval(() => {
+      setBonusAdCooldown(getBonusAdRemainingCooldown());
+    }, 500);
+    return () => window.clearInterval(id);
+  }, [bonusAdCooldown]);
+
+  useEffect(() => {
+    const scale = snap?.uiScale ?? 1;
+    document.documentElement.style.fontSize = `${Math.round(scale * 1000) / 10}%`;
+  }, [snap?.uiScale]);
+
   const handleStartLevel = (id: number) => engineRef.current?.startLevel(id);
   const handleSetPhase = (p: GamePhase) => engineRef.current?.setPhase(p);
   const handleRestart = () => engineRef.current?.restartLevel();
-  const handleNextLevel = () => engineRef.current?.nextLevel();
+  const handleNextLevel = () => {
+    const currentId = snap?.levelId ?? 1;
+    const nextLevelId = Math.min(50, currentId + 1);
+    adsManager.showNextLevelAd({
+      nextLevelId,
+      onPauseGame: () => engineRef.current?.setAdPaused(true),
+      onResumeGame: () => engineRef.current?.setAdPaused(false),
+      onComplete: () => {
+        engineRef.current?.nextLevel();
+      },
+    });
+  };
+  const handleWatchDoubleVictoryAd = () => {
+    const coins = Math.max(50, snap?.levelCoinsEarned ?? 0);
+    const skulls = Math.max(1, snap?.levelSkullsEarned ?? 0);
+    adsManager.showRewardedAd({
+      placement: 'double_victory',
+      label: 'Double Victory Loot',
+      rewardSummary: `+${coins} Gold · +${skulls} Skulls`,
+      onPauseGame: () => engineRef.current?.setAdPaused(true),
+      onResumeGame: () => engineRef.current?.setAdPaused(false),
+      onReward: () => engineRef.current?.doubleVictoryReward(),
+    });
+  };
+  const handleWatchReviveAd = () => {
+    adsManager.showRewardedAd({
+      placement: 'revive',
+      label: 'Second Chance Revive',
+      rewardSummary: '100% HP + 3.5s Diamond Shield',
+      onPauseGame: () => engineRef.current?.setAdPaused(true),
+      onResumeGame: () => engineRef.current?.setAdPaused(false),
+      onReward: () => engineRef.current?.revivePlayer(),
+    });
+  };
+  const handleWatchBonusGoldAd = () => {
+    if (getBonusAdRemainingCooldown() > 0) return;
+    adsManager.showRewardedAd({
+      placement: 'bonus_gold',
+      label: 'Free War Chest',
+      rewardSummary: '+250 Gold Coins',
+      onPauseGame: () => engineRef.current?.setAdPaused(true),
+      onResumeGame: () => engineRef.current?.setAdPaused(false),
+      onReward: () => {
+        markBonusAdClaimed();
+        setBonusAdCooldown(getBonusAdRemainingCooldown());
+        engineRef.current?.grantBonusAdReward(250, 0, 'Ad Reward: +250 Gold Coins!');
+      },
+    });
+  };
+  const handleWatchDailyBonusAd = () => {
+    if (getBonusAdRemainingCooldown() > 0) return;
+    adsManager.showRewardedAd({
+      placement: 'daily_bonus',
+      label: 'Daily Sponsor Gift',
+      rewardSummary: '+150 Gold · +2 Skulls',
+      onPauseGame: () => engineRef.current?.setAdPaused(true),
+      onResumeGame: () => engineRef.current?.setAdPaused(false),
+      onReward: () => {
+        markBonusAdClaimed();
+        setBonusAdCooldown(getBonusAdRemainingCooldown());
+        engineRef.current?.grantBonusAdReward(150, 2, 'Bonus Gift: +150g · +2 Skulls!');
+      },
+    });
+  };
   const handleSelectArrow = (t: ArrowType) => engineRef.current?.selectArrow(t);
   const handleToggleMute = () => engineRef.current?.toggleMute();
   const handleToggleTrajectory = () => engineRef.current?.toggleTrajectory();
@@ -61,12 +160,18 @@ export default function App() {
   const handleSetCameraSensitivity = (v: number) => engineRef.current?.setCameraSensitivity(v);
   const handleSetControlSensitivity = (v: number) => engineRef.current?.setControlSensitivity(v);
   const handleSetMobileControlsMode = (m: MobileControlsMode) => engineRef.current?.setMobileControlsMode(m);
+  const handleToggleDamageNumbers = () => engineRef.current?.toggleDamageNumbers();
+  const handleToggleCameraShake = () => engineRef.current?.toggleCameraShake();
+  const handleSetMobileButtonScale = (v: number) => engineRef.current?.setMobileButtonScale(v);
+  const handleSetUiScale = (v: number) => engineRef.current?.setUiScale(v);
+  const handleRestoreDefaults = () => engineRef.current?.restoreDefaultSettings();
   const handleRenamePlayer = (name: string) => engineRef.current?.setPlayerName(name);
   const handleClaimDaily = () => engineRef.current?.claimDailyReward();
   const handleResetProgress = () => engineRef.current?.resetProgress();
   const handleBuyUpgrade = (k: keyof UpgradeState) => engineRef.current?.buyUpgrade(k);
   const handleBuyArrows = (t: ArrowType) => engineRef.current?.buyArrowBundle(t);
   const handleBuyArrowsWithSkulls = (t: ArrowType) => engineRef.current?.buyArrowWithSkulls(t);
+  const handleSelectSkin = (s: PlayerSkinId) => engineRef.current?.selectSkin(s);
   const handleMobileMove = (dir: number) => engineRef.current?.setMobileMove(dir);
   const handleMobileJump = () => engineRef.current?.triggerMobileJump();
   const handleQuickShoot = () => engineRef.current?.triggerQuickShoot();
@@ -80,7 +185,10 @@ export default function App() {
   };
 
   return (
-    <div className="relative w-full h-full overflow-hidden bg-[#0a0807] select-none">
+    <div
+      className="relative w-full h-full overflow-hidden bg-[#090D16] select-none"
+      style={{ ['--ui-scale' as string]: snap?.uiScale ?? 1 }}
+    >
       {/* Isolated WebGL canvas mount container */}
       <div
         ref={mountRef}
@@ -121,13 +229,26 @@ export default function App() {
           onSetCameraSensitivity={handleSetCameraSensitivity}
           onSetControlSensitivity={handleSetControlSensitivity}
           onSetMobileControlsMode={handleSetMobileControlsMode}
+          onToggleDamageNumbers={handleToggleDamageNumbers}
+          onToggleCameraShake={handleToggleCameraShake}
+          onSetMobileButtonScale={handleSetMobileButtonScale}
+          onSetUiScale={handleSetUiScale}
+          onRestoreDefaults={handleRestoreDefaults}
           onRenamePlayer={handleRenamePlayer}
           onClaimDaily={handleClaimDaily}
           onResetProgress={handleResetProgress}
+          onSelectSkin={handleSelectSkin}
+          bonusAdCooldown={bonusAdCooldown}
+          onWatchDoubleVictoryAd={handleWatchDoubleVictoryAd}
+          onWatchReviveAd={handleWatchReviveAd}
+          onWatchBonusGoldAd={handleWatchBonusGoldAd}
+          onWatchDailyBonusAd={handleWatchDailyBonusAd}
         />
       )}
 
-      {/* Premium Gold Loading Screen */}
+      <AdOverlay request={activeAd} onDismiss={() => setActiveAd(null)} />
+
+      {/* Dramatic AAA Arena Boot Screen */}
       {showLoader && (
         <div
           className={`fixed inset-0 z-50 flex flex-col items-center justify-center px-6 transition-opacity duration-500 ${
@@ -135,29 +256,64 @@ export default function App() {
           }`}
           style={{
             background:
-              'radial-gradient(circle at 50% 45%, #241910 0%, #0d0a08 68%, #070504 100%)',
+              'radial-gradient(circle at 50% 42%, #1B2540 0%, #0D1322 52%, #060910 100%)',
           }}
         >
+          {/* Ambient Ember Glow Behind Emblem */}
           <div
-            className="font-display text-3xl sm:text-5xl font-extrabold tracking-tight text-center"
+            className="pulse-glow pointer-events-none absolute w-72 h-72 rounded-full blur-3xl opacity-45"
             style={{
-              background: 'linear-gradient(180deg, #fff9e6 0%, #f5cf76 58%, #c9851e 100%)',
+              background: 'radial-gradient(circle, rgba(255,107,43,0.55) 0%, rgba(245,196,81,0.22) 45%, transparent 72%)',
+            }}
+          />
+
+          {/* Sharp Custom Bow & Flame Crest */}
+          <div className="relative mb-4 w-20 h-20 flex items-center justify-center">
+            <svg viewBox="0 0 80 80" className="w-full h-full drop-shadow-[0_0_24px_rgba(245,196,81,0.55)]">
+              <defs>
+                <linearGradient id="crestGold" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#FFF2BE" />
+                  <stop offset="50%" stopColor="#F5A623" />
+                  <stop offset="100%" stopColor="#D95B16" />
+                </linearGradient>
+              </defs>
+              <path d="M26 12 C56 20, 56 60, 26 68" fill="none" stroke="url(#crestGold)" strokeWidth="5" strokeLinecap="round" />
+              <line x1="26" y1="13" x2="26" y2="67" stroke="#E2E8F0" strokeWidth="1.8" strokeOpacity="0.85" />
+              <line x1="12" y1="40" x2="66" y2="40" stroke="#38BDF8" strokeWidth="3.5" strokeLinecap="round" />
+              <polygon points="72,40 58,33 61,40 58,47" fill="url(#crestGold)" />
+              <polygon points="10,40 18,35 16,40 18,45" fill="#F5C451" />
+            </svg>
+          </div>
+
+          <div
+            className="relative font-display text-4xl sm:text-6xl font-bold tracking-wider uppercase text-center leading-none"
+            style={{
+              background: 'linear-gradient(180deg, #FFFFFF 0%, #FFE07D 52%, #FF6B2B 100%)',
               WebkitBackgroundClip: 'text',
               WebkitTextFillColor: 'transparent',
+              filter: 'drop-shadow(0 6px 24px rgba(255,107,43,0.38))',
             }}
           >
             RAGDOLL ARCHERS
           </div>
-          <div className="font-display text-xs tracking-[0.4em] uppercase text-amber-300/90 mt-2 mb-6">
-            EPIC BATTLE
+          <div className="relative flex items-center gap-3 w-64 mt-2.5 mb-7">
+            <span className="ember-divider flex-1" />
+            <span className="font-display text-xs font-bold tracking-[0.34em] uppercase text-[#38BDF8] whitespace-nowrap">
+              EPIC BATTLE
+            </span>
+            <span className="ember-divider flex-1" />
           </div>
-          <div className="relative w-56 h-1.5 rounded-full overflow-hidden bg-stone-900 border border-amber-300/25">
+
+          <div className="relative w-64 h-2 rounded-full overflow-hidden bg-black/70 border border-[#F5C451]/35 shadow-inner">
             <div
               className="loader-sweep absolute inset-y-0 w-1/2 rounded-full"
               style={{
-                background: 'linear-gradient(90deg, transparent, #f5c956, #fb923c, transparent)',
+                background: 'linear-gradient(90deg, transparent, #FF6B2B, #FFE07D, #38BDF8, transparent)',
               }}
             />
+          </div>
+          <div className="relative mt-4 text-[11px] font-mono-num uppercase tracking-[0.22em] text-slate-400">
+            Entering 10 Worlds · 50 Levels
           </div>
         </div>
       )}

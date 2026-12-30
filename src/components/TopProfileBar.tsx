@@ -30,16 +30,16 @@ export const TopProfileBar: React.FC<TopProfileBarProps> = ({
 
   return (
     <header className="pointer-events-auto w-full flex items-center justify-between gap-2 sm:gap-4">
-      {/* LEFT: Avatar + Name + Level + XP Bar */}
-      <div className="glass-gold flex items-center gap-2.5 sm:gap-3 px-2.5 py-2 sm:px-3.5 sm:py-2 rounded-xl min-w-0">
-        <div className="relative w-10 h-10 sm:w-11 sm:h-11 rounded-lg overflow-hidden border border-amber-300/60 bg-stone-900 shrink-0 shadow-[0_0_12px_rgba(245,179,66,0.22)]">
+      {/* LEFT: Sleek Obsidian Commander Badge */}
+      <div className="game-glass clip-game-sm flex items-center gap-2.5 sm:gap-3 px-2.5 py-2 sm:px-3.5 sm:py-2 min-w-0">
+        <div className="relative w-10 h-10 sm:w-11 sm:h-11 rounded-lg overflow-hidden border-2 border-[#F5C451] bg-slate-900 shrink-0 shadow-[0_0_16px_rgba(245,196,81,0.35)]">
           <img
             src={PLAYER_AVATAR_URL}
             alt="Player archer avatar"
             referrerPolicy="no-referrer"
             className="w-full h-full object-cover object-top"
           />
-          <div className="absolute bottom-0 right-0 px-1 py-px bg-stone-950/90 border-t border-l border-amber-300/50 text-[9px] font-mono-num font-bold text-amber-300 leading-none">
+          <div className="absolute bottom-0 right-0 px-1.5 py-px bg-gradient-to-r from-[#FF6B2B] to-[#F5A623] text-[9px] font-mono-num font-bold text-slate-950 leading-tight rounded-tl-md">
             {snap.playerLevel}
           </div>
         </div>
@@ -58,20 +58,20 @@ export const TopProfileBar: React.FC<TopProfileBarProps> = ({
                     if (e.key === 'Enter') saveName();
                     if (e.key === 'Escape') setEditing(false);
                   }}
-                  className="w-full bg-stone-950/90 border border-amber-300/50 rounded px-1.5 py-0.5 text-xs text-amber-100 outline-none"
+                  className="w-full bg-slate-950/90 border border-[#F5C451]/70 rounded px-1.5 py-0.5 text-xs font-semibold text-white outline-none"
                 />
                 <button
                   type="button"
                   onClick={saveName}
                   aria-label="Save player name"
-                  className="text-amber-300 hover:text-amber-200 cursor-pointer shrink-0"
+                  className="text-[#F5C451] hover:text-white cursor-pointer shrink-0"
                 >
                   <Check className="w-3.5 h-3.5" />
                 </button>
               </div>
             ) : (
               <>
-                <span className="font-display font-bold text-xs sm:text-sm text-amber-100 truncate">
+                <span className="font-display font-bold text-xs sm:text-sm text-white truncate tracking-wide">
                   {snap.playerName}
                 </span>
                 <button
@@ -81,7 +81,7 @@ export const TopProfileBar: React.FC<TopProfileBarProps> = ({
                     setEditing(true);
                   }}
                   aria-label="Edit player name"
-                  className="text-stone-400 hover:text-amber-300 transition-colors cursor-pointer shrink-0"
+                  className="text-slate-400 hover:text-[#F5C451] transition-colors cursor-pointer shrink-0"
                 >
                   <Pencil className="w-3 h-3" />
                 </button>
@@ -90,38 +90,39 @@ export const TopProfileBar: React.FC<TopProfileBarProps> = ({
           </div>
 
           <div className="mt-1 flex items-center gap-2">
-            <div className="hud-well h-1.5 flex-1 rounded-full overflow-hidden">
+            <div className="game-well h-1.5 flex-1 rounded-full overflow-hidden">
               <div
                 className="h-full transition-all duration-300 rounded-full"
                 style={{
                   width: `${xpPct}%`,
-                  background: 'linear-gradient(90deg, #d97706 0%, #f59e0b 55%, #fde047 100%)',
+                  background: 'linear-gradient(90deg, #2563EB 0%, #38BDF8 65%, #BAE6FD 100%)',
+                  boxShadow: '0 0 8px rgba(56,189,248,0.6)',
                 }}
               />
             </div>
-            <span className="font-mono-num text-[9px] sm:text-[10px] text-amber-200/85 shrink-0">
-              Lv.{snap.playerLevel} · {Math.round(xpPct)}%
+            <span className="font-mono-num text-[9px] sm:text-[10px] font-bold text-sky-300 shrink-0">
+              {Math.round(xpPct)}%
             </span>
           </div>
           {snap.playerTitle && (
-            <div className="mt-0.5 inline-flex items-center gap-1 text-[9px] font-display font-bold tracking-wider uppercase text-amber-300 truncate max-w-full">
-              <Crown className="w-2.5 h-2.5 text-amber-400 shrink-0" />
+            <div className="mt-0.5 inline-flex items-center gap-1 text-[9px] font-display font-bold tracking-wider uppercase text-[#F5C451] truncate max-w-full">
+              <Crown className="w-2.5 h-2.5 text-[#F5C451] shrink-0" />
               <span className="truncate">{snap.playerTitle}</span>
             </div>
           )}
         </div>
       </div>
 
-      {/* RIGHT: Coins + Skulls + Settings + Sound */}
+      {/* RIGHT: Gold + Skulls + Chrome Icon Buttons */}
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        <div className="glass-gold flex items-center gap-2.5 sm:gap-3.5 px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl text-xs sm:text-sm font-mono-num font-bold">
-          <span className="flex items-center gap-1.5 text-amber-300" title="Gold Coins">
-            <Coins className="w-4 h-4 text-amber-400" />
+        <div className="game-glass clip-game-sm flex items-center gap-2.5 sm:gap-3.5 px-3 py-2 sm:px-4 sm:py-2.5 text-xs sm:text-sm font-mono-num font-bold">
+          <span className="flex items-center gap-1.5 text-[#FFE07D]" title="Gold Coins">
+            <Coins className="w-4 h-4 text-[#F5C451] drop-shadow-[0_0_6px_rgba(245,196,81,0.7)]" />
             <span>{snap.coins}</span>
           </span>
-          <span className="h-4 w-px bg-amber-300/20" />
-          <span className="flex items-center gap-1.5 text-rose-200" title="Skulls">
-            <Skull className="w-4 h-4 text-rose-400" />
+          <span className="h-4 w-px bg-white/15" />
+          <span className="flex items-center gap-1.5 text-rose-300" title="Skulls">
+            <Skull className="w-4 h-4 text-rose-400 drop-shadow-[0_0_6px_rgba(244,63,94,0.7)]" />
             <span>{snap.skulls}</span>
           </span>
         </div>
@@ -130,21 +131,21 @@ export const TopProfileBar: React.FC<TopProfileBarProps> = ({
           type="button"
           onClick={onOpenSettings}
           aria-label="Settings"
-          className="btn-slate h-10 w-10 rounded-xl flex items-center justify-center cursor-pointer"
+          className="btn-steel h-10 w-10 rounded-xl flex items-center justify-center cursor-pointer"
         >
-          <Settings className="w-4 h-4 text-amber-200" />
+          <Settings className="w-4 h-4 text-[#F5C451]" />
         </button>
 
         <button
           type="button"
           onClick={onToggleMute}
           aria-label={snap.muted ? 'Unmute audio' : 'Mute audio'}
-          className="btn-slate h-10 w-10 rounded-xl flex items-center justify-center cursor-pointer"
+          className="btn-steel h-10 w-10 rounded-xl flex items-center justify-center cursor-pointer"
         >
           {snap.muted ? (
-            <VolumeX className="w-4 h-4 text-stone-400" />
+            <VolumeX className="w-4 h-4 text-slate-400" />
           ) : (
-            <Volume2 className="w-4 h-4 text-amber-300" />
+            <Volume2 className="w-4 h-4 text-[#38BDF8]" />
           )}
         </button>
       </div>

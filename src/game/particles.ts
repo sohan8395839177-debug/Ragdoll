@@ -1,7 +1,13 @@
 import * as THREE from 'three';
 
+interface RefMaterial {
+  mat: THREE.MeshBasicMaterial;
+  refs: number;
+}
+
 interface Particle {
   mesh: THREE.Mesh;
+  matRef: RefMaterial;
   vx: number;
   vy: number;
   vz: number;
@@ -26,6 +32,10 @@ interface LightningBolt {
   maxLife: number;
 }
 
+const MAX_PARTICLES = 280;
+const MAX_SHOCKWAVES = 16;
+const MAX_LIGHTNING_BOLTS = 12;
+
 export class ParticleSystem {
   public group = new THREE.Group();
   private particles: Particle[] = [];
@@ -35,6 +45,19 @@ export class ParticleSystem {
   private ambientType: 'leaves' | 'snow' | 'embers' | 'dust' | 'sparks' | null = null;
   private sharedBox = new THREE.BoxGeometry(1, 1, 1);
   private sharedRing = new THREE.RingGeometry(0.75, 1.0, 24);
+  private qualityScale = 1.0;
+
+  public setQualityScale(scale: number): void {
+    this.qualityScale = Math.max(0.45, Math.min(1.0, scale));
+  }
+
+  private releaseParticle(p: Particle): void {
+    this.group.remove(p.mesh);
+    p.matRef.refs--;
+    if (p.matRef.refs <= 0) {
+      p.matRef.mat.dispose();
+    }
+  }
 
   public spawnBurst(
     x: number,
@@ -47,9 +70,17 @@ export class ParticleSystem {
     gravity = -16,
     life = 0.55
   ): void {
-    const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1 });
-    for (let i = 0; i < count; i++) {
-      const mesh = new THREE.Mesh(this.sharedBox, mat);
+    const budget = Math.floor(MAX_PARTICLES * this.qualityScale);
+    const available = budget - this.particles.length;
+    if (available <= 0) return;
+    const scaledCount = Math.max(1, Math.min(available, Math.round(count * this.qualityScale)));
+
+    const matRef: RefMaterial = {
+      mat: new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1 }),
+      refs: 0,
+    };
+    for (let i = 0; i < scaledCount; i++) {
+      const mesh = new THREE.Mesh(this.sharedBox, matRef.mat);
       mesh.position.set(x, y, z);
       const s = size * (0.65 + Math.random() * 0.7);
       mesh.scale.setScalar(s);
@@ -57,8 +88,10 @@ export class ParticleSystem {
       const elev = (Math.random() - 0.25) * Math.PI;
       const spd = speed * (0.4 + Math.random() * 0.85);
       this.group.add(mesh);
+      matRef.refs++;
       this.particles.push({
         mesh,
+        matRef,
         vx: Math.cos(ang) * Math.cos(elev) * spd,
         vy: Math.sin(elev) * spd + 1.8,
         vz: Math.sin(ang) * Math.cos(elev) * spd * 0.5,
@@ -73,19 +106,24 @@ export class ParticleSystem {
   }
 
   public spawnTrailDot(x: number, y: number, z: number, color: number, size = 0.075): void {
-    if (this.particles.length > 260) return;
-    const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.75 });
-    const mesh = new THREE.Mesh(this.sharedBox, mat);
+    const budget = Math.floor(MAX_PARTICLES * this.qualityScale * 0.88);
+    if (this.particles.length >= budget) return;
+    const matRef: RefMaterial = {
+      mat: new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.75 }),
+      refs: 1,
+    };
+    const mesh = new THREE.Mesh(this.sharedBox, matRef.mat);
     mesh.position.set(x, y, z);
     mesh.scale.setScalar(size);
     this.group.add(mesh);
     this.particles.push({
       mesh,
+      matRef,
       vx: (Math.random() - 0.5) * 0.3,
       vy: (Math.random() - 0.5) * 0.3,
       vz: 0,
-      life: 0.28,
-      maxLife: 0.28,
+      life: 0.26,
+      maxLife: 0.26,
       gravity: 0,
       scale0: size,
       scaleEnd: 0.01,
@@ -93,15 +131,14 @@ export class ParticleSystem {
     });
   }
 
-  public spawnExplosion(x: number, y: number, z: number, radius = 3.2): void {
-    // Fireball core
-    this.spawnBurst(x, y, z, 0xffd24c, 16, 10, 0.36, -6, 0.5);
-    this.spawnBurst(x, y, z, 0xff5a1f, 20, 13, 0.42, -10, 0.65);
-    this.spawnBurst(x, y, z, 0x3b2d29, 14, 8, 0.38, 3.5, 0.85); // rising smoke
-
-    // Expanding shockwave ring
+  public spawnShockwaveRing(x: number, y: number, z: number, radius = 3.2, color = 0xffa63b, duration = 0.42): void {
+    if (this.shockwaves.length >= MAX_SHOCKWAVES) {
+      const oldest = this.shockwaves.shift()!;
+      this.group.remove(oldest.mesh);
+      (oldest.mesh.material as THREE.Material).dispose();
+    }
     const mat = new THREE.MeshBasicMaterial({
-      color: 0xffa63b,
+      color,
       side: THREE.DoubleSide,
       transparent: true,
       opacity: 0.9,
@@ -112,15 +149,22 @@ export class ParticleSystem {
     this.group.add(ring);
     this.shockwaves.push({
       mesh: ring,
-      life: 0.42,
-      maxLife: 0.42,
+      life: duration,
+      maxLife: duration,
       maxRadius: radius * 1.15,
     });
   }
 
+  public spawnExplosion(x: number, y: number, z: number, radius = 3.2): void {
+    this.spawnBurst(x, y, z, 0xffd24c, 14, 10, 0.36, -6, 0.5);
+    this.spawnBurst(x, y, z, 0xff5a1f, 18, 13, 0.42, -10, 0.65);
+    this.spawnBurst(x, y, z, 0x3b2d29, 10, 8, 0.38, 3.5, 0.85);
+    this.spawnShockwaveRing(x, y, z, radius, 0xffa63b, 0.42);
+  }
+
   public spawnConfetti(x: number, y: number): void {
     const colors = [0xf2c94c, 0x56ccf2, 0xeb5757, 0x6fcf97, 0xbb6bd9];
-    for (let i = 0; i < 45; i++) {
+    for (let i = 0; i < 40; i++) {
       this.spawnBurst(
         x + (Math.random() - 0.5) * 14,
         y + 4 + Math.random() * 6,
@@ -136,6 +180,12 @@ export class ParticleSystem {
   }
 
   public spawnLightningBolt(x1: number, y1: number, x2: number, y2: number, color = 0x56f5ff): void {
+    if (this.lightningBolts.length >= MAX_LIGHTNING_BOLTS) {
+      const oldest = this.lightningBolts.shift()!;
+      this.group.remove(oldest.line);
+      oldest.line.geometry.dispose();
+      (oldest.line.material as THREE.Material).dispose();
+    }
     const segments = 9;
     const pts = new Float32Array((segments + 1) * 3);
     for (let i = 0; i <= segments; i++) {
@@ -156,12 +206,12 @@ export class ParticleSystem {
 
   public spawnFireworks(x: number, y: number): void {
     const palette = [0xffd24c, 0xff5e4d, 0x45f3ff, 0x9b6bff, 0x6fcf97];
-    for (let b = 0; b < 5; b++) {
+    for (let b = 0; b < 4; b++) {
       const fx = x + (Math.random() - 0.5) * 18;
       const fy = y + 3 + Math.random() * 6;
       const col = palette[b % palette.length];
-      this.spawnBurst(fx, fy, (Math.random() - 0.5) * 3, col, 22, 11, 0.22, -7.5, 1.35);
-      this.spawnExplosion(fx, fy, -1, 2.2);
+      this.spawnBurst(fx, fy, (Math.random() - 0.5) * 3, col, 18, 11, 0.22, -7.5, 1.35);
+      this.spawnShockwaveRing(fx, fy, -1, 2.2, col, 0.45);
     }
   }
 
@@ -208,12 +258,11 @@ export class ParticleSystem {
   }
 
   public update(dt: number, elapsed: number): void {
-    // Update burst particles
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
       p.life -= dt;
       if (p.life <= 0) {
-        this.group.remove(p.mesh);
+        this.releaseParticle(p);
         this.particles.splice(i, 1);
         continue;
       }
@@ -227,10 +276,9 @@ export class ParticleSystem {
       const t = 1 - p.life / p.maxLife;
       const sc = p.scale0 + (p.scaleEnd - p.scale0) * t;
       p.mesh.scale.setScalar(Math.max(0.001, sc));
-      (p.mesh.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 1 - t);
+      p.matRef.mat.opacity = Math.max(0, 1 - t);
     }
 
-    // Update shockwaves
     for (let i = this.shockwaves.length - 1; i >= 0; i--) {
       const sw = this.shockwaves[i];
       sw.life -= dt;
@@ -246,7 +294,6 @@ export class ParticleSystem {
       (sw.mesh.material as THREE.MeshBasicMaterial).opacity = (1 - t) * 0.85;
     }
 
-    // Update lightning bolts
     for (let i = this.lightningBolts.length - 1; i >= 0; i--) {
       const lb = this.lightningBolts[i];
       lb.life -= dt;
@@ -260,7 +307,6 @@ export class ParticleSystem {
       (lb.line.material as THREE.LineBasicMaterial).opacity = Math.max(0, lb.life / lb.maxLife);
     }
 
-    // Update ambient weather particles
     if (this.ambientPoints && this.ambientType) {
       const pos = this.ambientPoints.geometry.getAttribute('position') as THREE.BufferAttribute;
       for (let i = 0; i < pos.count; i++) {
@@ -289,7 +335,7 @@ export class ParticleSystem {
   }
 
   public clearBursts(): void {
-    for (const p of this.particles) this.group.remove(p.mesh);
+    for (const p of this.particles) this.releaseParticle(p);
     this.particles = [];
     for (const s of this.shockwaves) {
       this.group.remove(s.mesh);

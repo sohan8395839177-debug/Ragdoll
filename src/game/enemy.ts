@@ -119,6 +119,68 @@ export const ENEMY_STATS: Record<EnemyType, EnemyStats> = {
   },
 };
 
+export type BossSpecialKind =
+  | 'frost_nova'
+  | 'dragon_breath'
+  | 'poison_mist'
+  | 'laser_sweep'
+  | 'lightning_barrage'
+  | 'shadow_blink'
+  | 'meteor_rain'
+  | 'cosmic_nova'
+  | 'divine_judgment'
+  | 'shockwave_slam';
+
+export const BOSS_SPECIAL_BY_VARIANT: Record<BossVariant, BossSpecialKind> = {
+  frost_warlord: 'frost_nova',
+  dark_knight: 'shockwave_slam',
+  dragon: 'dragon_breath',
+  hellfire: 'meteor_rain',
+  apocalypse: 'meteor_rain',
+  undead_king: 'poison_mist',
+  guardian_king: 'lightning_barrage',
+  ice_dragon: 'frost_nova',
+  combat_robot: 'laser_sweep',
+  demon_king: 'meteor_rain',
+  twin_titan: 'shockwave_slam',
+  sky_emperor: 'lightning_barrage',
+  ultimate_emperor: 'divine_judgment',
+  spider_king: 'poison_mist',
+  bone_emperor: 'poison_mist',
+  poison_hydra: 'poison_mist',
+  vampire_lord: 'shadow_blink',
+  mega_monster: 'shockwave_slam',
+  fire_dragon: 'dragon_breath',
+  shadow_dragon: 'shadow_blink',
+  dragon_lord: 'dragon_breath',
+  ancient_dragon_god: 'dragon_breath',
+  metal_warrior: 'laser_sweep',
+  laser_titan: 'laser_sweep',
+  mega_mech: 'laser_sweep',
+  alien_commander: 'cosmic_nova',
+  ultimate_robot: 'laser_sweep',
+  stone_titan: 'shockwave_slam',
+  dark_angel: 'shadow_blink',
+  chaos_god: 'meteor_rain',
+  destroyer_god: 'meteor_rain',
+  cosmic_titan: 'cosmic_nova',
+  three_headed_dragon: 'dragon_breath',
+  shadow_emperor: 'shadow_blink',
+  world_eater: 'cosmic_nova',
+  war_god: 'lightning_barrage',
+  immortal_king: 'divine_judgment',
+  dragon_god: 'divine_judgment',
+  dark_god_emperor: 'shadow_blink',
+  supreme_god: 'divine_judgment',
+};
+
+export interface BossSpecialEvent {
+  kind: BossSpecialKind;
+  x: number;
+  y: number;
+  phase: number;
+}
+
 export interface EnemyShotEvent {
   x: number;
   y: number;
@@ -187,11 +249,13 @@ export class EnemyAI {
   private bossAttackPattern = 0;
   private summonTriggered = false;
   private slamCooldown = 7.5;
+  private specialCooldown = 5.4;
   private entranceTimer = 0;
   private pendingPhaseChange = false;
   private pendingSummon = false;
   private pendingSummonKind: 'undead' | 'demon' | 'imperial' | 'apocalypse' | null = null;
   private pendingGroundSlam = false;
+  private pendingSpecial: BossSpecialEvent | null = null;
   private prevPlayerX = 0;
   private hasPrevPlayer = false;
 
@@ -239,15 +303,26 @@ export class EnemyAI {
     this.maxHp = def.hpOverride ?? this.stats.hp;
     this.fireTimer = (1.1 + Math.random() * 1.3 + (def.delay ?? 0)) / Math.max(1, this.aggression * 0.9);
 
-    // Unique boss entrance drop for Apocalypse Warlord & Ultimate Emperor
-    if (this.bossVariant === 'apocalypse' || this.bossVariant === 'ultimate_emperor') {
-      this.entranceTimer = this.bossVariant === 'ultimate_emperor' ? 2.0 : 1.65;
+    // Unique boss entrance drop for finale & god/cosmic/dragon-god bosses
+    const isGrandEntrance =
+      this.bossVariant === 'apocalypse' ||
+      this.bossVariant === 'ultimate_emperor' ||
+      this.bossVariant === 'ancient_dragon_god' ||
+      this.bossVariant === 'ultimate_robot' ||
+      this.bossVariant === 'dark_god_emperor' ||
+      this.bossVariant === 'world_eater' ||
+      this.bossVariant === 'supreme_god' ||
+      this.bossVariant === 'chaos_god' ||
+      this.bossVariant === 'destroyer_god' ||
+      this.bossVariant === 'dragon_god';
+    if (isGrandEntrance) {
+      this.entranceTimer = this.bossVariant === 'supreme_god' ? 2.2 : this.bossVariant === 'ultimate_emperor' ? 2.0 : 1.65;
       this.invulnerable = true;
       this.shieldActive = true;
-      this.body.rootY += 6.5;
+      this.body.rootY += 6.8;
       for (const n of this.body.nodes) {
-        n.y += 6.5;
-        n.py += 6.5;
+        n.y += 6.8;
+        n.py += 6.8;
       }
     }
   }
@@ -273,21 +348,42 @@ export class EnemyAI {
 
     if (this.type === EnemyType.BOSS) {
       const ratio = this.hp / Math.max(1, this.maxHp);
-      if (this.bossVariant === 'ultimate_emperor') {
+      const isFourPhase =
+        this.bossVariant === 'ultimate_emperor' ||
+        this.bossVariant === 'supreme_god' ||
+        this.bossVariant === 'dark_god_emperor' ||
+        this.bossVariant === 'world_eater';
+      const isSummoner =
+        this.bossVariant === 'undead_king' ||
+        this.bossVariant === 'demon_king' ||
+        this.bossVariant === 'apocalypse' ||
+        this.bossVariant === 'spider_king' ||
+        this.bossVariant === 'bone_emperor' ||
+        this.bossVariant === 'vampire_lord' ||
+        this.bossVariant === 'mega_monster' ||
+        this.bossVariant === 'alien_commander' ||
+        this.bossVariant === 'supreme_god' ||
+        this.bossVariant === 'immortal_king';
+      if (isFourPhase) {
         if (ratio <= 0.25 && this.bossPhase < 4) {
           this.bossPhase = 4;
           this.pendingPhaseChange = true;
           this.invulnerable = true;
           this.shieldActive = true;
-          this.bossShieldTimer = 3.5;
-          this.slamCooldown = 1.8;
+          this.bossShieldTimer = this.bossVariant === 'supreme_god' ? 3.8 : 3.4;
+          this.slamCooldown = 1.6;
         } else if (ratio <= 0.5 && this.bossPhase < 3) {
           this.bossPhase = 3;
           this.pendingPhaseChange = true;
           if (!this.summonTriggered) {
             this.summonTriggered = true;
             this.pendingSummon = true;
-            this.pendingSummonKind = 'imperial';
+            this.pendingSummonKind =
+              this.bossVariant === 'supreme_god' || this.bossVariant === 'world_eater'
+                ? 'apocalypse'
+                : this.bossVariant === 'dark_god_emperor'
+                  ? 'demon'
+                  : 'imperial';
           }
         } else if (ratio <= 0.75 && this.bossPhase < 2) {
           this.bossPhase = 2;
@@ -296,11 +392,17 @@ export class EnemyAI {
       } else if (ratio <= 0.34 && this.bossPhase < 3) {
         this.bossPhase = 3;
         this.pendingPhaseChange = true;
-        if (this.bossVariant === 'apocalypse') {
+        if (
+          this.bossVariant === 'apocalypse' ||
+          this.bossVariant === 'ancient_dragon_god' ||
+          this.bossVariant === 'ultimate_robot' ||
+          this.bossVariant === 'destroyer_god' ||
+          this.bossVariant === 'dragon_god'
+        ) {
           this.invulnerable = true;
           this.shieldActive = true;
-          this.bossShieldTimer = 3.2;
-          this.slamCooldown = 2.0;
+          this.bossShieldTimer = 3.0;
+          this.slamCooldown = 1.9;
         } else if (this.bossVariant === 'demon_king' && !this.summonTriggered) {
           this.summonTriggered = true;
           this.pendingSummon = true;
@@ -309,18 +411,17 @@ export class EnemyAI {
       } else if (ratio <= 0.67 && this.bossPhase < 2) {
         this.bossPhase = 2;
         this.pendingPhaseChange = true;
-        if (this.bossVariant === 'apocalypse' && !this.summonTriggered) {
+        if (isSummoner && !this.summonTriggered) {
           this.summonTriggered = true;
           this.pendingSummon = true;
-          this.pendingSummonKind = 'apocalypse';
-        } else if (this.bossVariant === 'undead_king' && !this.summonTriggered) {
-          this.summonTriggered = true;
-          this.pendingSummon = true;
-          this.pendingSummonKind = 'undead';
-        } else if (this.bossVariant === 'demon_king' && !this.summonTriggered) {
-          this.summonTriggered = true;
-          this.pendingSummon = true;
-          this.pendingSummonKind = 'demon';
+          this.pendingSummonKind =
+            this.bossVariant === 'undead_king' || this.bossVariant === 'bone_emperor' || this.bossVariant === 'spider_king'
+              ? 'undead'
+              : this.bossVariant === 'demon_king' || this.bossVariant === 'vampire_lord'
+                ? 'demon'
+                : this.bossVariant === 'alien_commander'
+                  ? 'imperial'
+                  : 'apocalypse';
         }
       }
     }
@@ -361,6 +462,7 @@ export class EnemyAI {
     summonTriggered: boolean;
     summonKind: 'undead' | 'demon' | 'imperial' | 'apocalypse' | null;
     groundSlamTriggered: boolean;
+    bossSpecial: BossSpecialEvent | null;
   } {
     const shots: EnemyShotEvent[] = [];
     let dotDamage = 0;
@@ -372,6 +474,8 @@ export class EnemyAI {
     this.pendingSummonKind = null;
     const groundSlamTriggered = this.pendingGroundSlam;
     this.pendingGroundSlam = false;
+    const bossSpecial = this.pendingSpecial;
+    this.pendingSpecial = null;
 
     const playerVx = this.hasPrevPlayer ? (playerPos.x - this.prevPlayerX) / Math.max(0.016, dt) : 0;
     this.prevPlayerX = playerPos.x;
@@ -398,24 +502,33 @@ export class EnemyAI {
           this.shieldActive = false;
           this.invulnerable = false;
         }
-      } else if (this.bossVariant === 'apocalypse' || this.bossVariant === 'ultimate_emperor') {
+      } else if (
+        this.bossVariant === 'apocalypse' ||
+        this.bossVariant === 'ultimate_emperor' ||
+        this.bossVariant === 'supreme_god' ||
+        this.bossVariant === 'dark_god_emperor' ||
+        this.bossVariant === 'world_eater' ||
+        this.bossVariant === 'chaos_god' ||
+        this.bossVariant === 'destroyer_god' ||
+        this.bossVariant === 'dragon_god'
+      ) {
         this.bossShieldCooldown -= dt;
         if (this.bossShieldCooldown <= 0) {
-          if (this.bossVariant === 'ultimate_emperor' && this.bossPhase >= 4) {
+          if ((this.bossVariant === 'ultimate_emperor' || this.bossVariant === 'supreme_god') && this.bossPhase >= 4) {
             this.shieldActive = true;
             this.invulnerable = Math.random() < 0.45;
             this.bossShieldTimer = 2.8;
-            this.bossShieldCooldown = 9.5;
+            this.bossShieldCooldown = 9.2;
           } else if (this.bossPhase === 1) {
             this.shieldActive = true;
             this.invulnerable = false;
-            this.bossShieldTimer = 2.8;
+            this.bossShieldTimer = 2.6;
             this.bossShieldCooldown = 10.5;
           } else if (this.bossPhase === 3) {
             this.shieldActive = true;
             this.invulnerable = true;
             this.bossShieldTimer = 2.4;
-            this.bossShieldCooldown = 11.5;
+            this.bossShieldCooldown = 11.2;
           } else {
             this.bossShieldCooldown = 9.0;
           }
@@ -423,16 +536,41 @@ export class EnemyAI {
       }
 
       const canSlam =
-        ((this.bossVariant === 'apocalypse' || this.bossVariant === 'ultimate_emperor') && this.bossPhase >= 3) ||
+        ((this.bossVariant === 'apocalypse' ||
+          this.bossVariant === 'ultimate_emperor' ||
+          this.bossVariant === 'supreme_god' ||
+          this.bossVariant === 'world_eater' ||
+          this.bossVariant === 'dark_god_emperor') &&
+          this.bossPhase >= 3) ||
         this.bossVariant === 'twin_titan' ||
         this.bossVariant === 'demon_king' ||
-        this.bossVariant === 'guardian_king';
+        this.bossVariant === 'guardian_king' ||
+        this.bossVariant === 'mega_monster' ||
+        this.bossVariant === 'ancient_dragon_god' ||
+        this.bossVariant === 'stone_titan' ||
+        this.bossVariant === 'cosmic_titan' ||
+        this.bossVariant === 'war_god';
       if (canSlam) {
         this.slamCooldown -= dt;
         if (this.slamCooldown <= 0 && this.body.grounded) {
-          this.slamCooldown = this.bossVariant === 'ultimate_emperor' ? 5.6 : 6.8;
+          this.slamCooldown = this.bossVariant === 'supreme_god' ? 5.2 : this.bossVariant === 'ultimate_emperor' ? 5.6 : 6.8;
           this.body.jump(14.0);
           this.pendingGroundSlam = true;
+        }
+      }
+
+      // Signature unique boss special attack cycle (every boss variant has a real mechanic)
+      if (allowAttack) {
+        this.specialCooldown -= dt * (this.bossPhase >= 3 ? 1.35 : this.bossPhase === 2 ? 1.15 : 1.0);
+        if (this.specialCooldown <= 0) {
+          const bc = this.body.getCenterPosition();
+          this.pendingSpecial = {
+            kind: BOSS_SPECIAL_BY_VARIANT[this.bossVariant],
+            x: bc.x,
+            y: bc.y,
+            phase: this.bossPhase,
+          };
+          this.specialCooldown = this.bossVariant === 'frost_warlord' ? 7.2 : 5.6 + Math.random() * 2.2;
         }
       }
     }
@@ -503,38 +641,42 @@ export class EnemyAI {
 
       // Attack cycle with visible bow draw telegraphing
       if (allowAttack && this.entranceTimer <= 0) {
+        const isDragonGroup =
+          this.bossVariant === 'fire_dragon' ||
+          this.bossVariant === 'shadow_dragon' ||
+          this.bossVariant === 'dragon_lord' ||
+          this.bossVariant === 'ancient_dragon_god' ||
+          this.bossVariant === 'three_headed_dragon' ||
+          this.bossVariant === 'dragon_god';
+        const isRobotGroup =
+          this.bossVariant === 'metal_warrior' ||
+          this.bossVariant === 'laser_titan' ||
+          this.bossVariant === 'mega_mech' ||
+          this.bossVariant === 'alien_commander' ||
+          this.bossVariant === 'ultimate_robot';
+        const isGodGroup =
+          this.bossVariant === 'dark_god_emperor' ||
+          this.bossVariant === 'world_eater' ||
+          this.bossVariant === 'chaos_god' ||
+          this.bossVariant === 'destroyer_god' ||
+          this.bossVariant === 'war_god' ||
+          this.bossVariant === 'immortal_king' ||
+          this.bossVariant === 'supreme_god';
+
         const bossRate =
-          this.bossVariant === 'ultimate_emperor'
-            ? this.bossPhase === 4
-              ? 2.38
-              : this.bossPhase === 3
-                ? 2.0
-                : this.bossPhase === 2
-                  ? 1.65
-                  : 1.25
-            : this.bossVariant === 'combat_robot'
-              ? 2.05
-              : this.bossVariant === 'sky_emperor'
-                ? this.bossPhase >= 3
-                  ? 2.15
-                  : 1.65
-                : this.bossVariant === 'apocalypse'
-                  ? this.bossPhase === 3
-                    ? 2.15
-                    : this.bossPhase === 2
-                      ? 1.68
-                      : 1.22
-                  : this.bossVariant === 'hellfire'
-                    ? this.bossPhase === 3
-                      ? 1.98
-                      : this.bossPhase === 2
-                        ? 1.5
-                        : 1.15
-                    : this.bossPhase === 3
-                      ? 1.8
-                      : this.bossPhase === 2
-                        ? 1.38
-                        : 1.0;
+          this.bossVariant === 'supreme_god'
+            ? this.bossPhase === 4 ? 2.55 : this.bossPhase === 3 ? 2.15 : this.bossPhase === 2 ? 1.78 : 1.35
+            : this.bossVariant === 'ultimate_emperor' || isGodGroup
+              ? this.bossPhase === 4 ? 2.38 : this.bossPhase === 3 ? 2.0 : this.bossPhase === 2 ? 1.65 : 1.25
+              : this.bossVariant === 'combat_robot' || isRobotGroup
+                ? 2.05
+                : this.bossVariant === 'sky_emperor' || isDragonGroup
+                  ? this.bossPhase >= 3 ? 2.15 : 1.65
+                  : this.bossVariant === 'apocalypse'
+                    ? this.bossPhase === 3 ? 2.15 : this.bossPhase === 2 ? 1.68 : 1.22
+                    : this.bossVariant === 'hellfire'
+                      ? this.bossPhase === 3 ? 1.98 : this.bossPhase === 2 ? 1.5 : 1.15
+                      : this.bossPhase === 3 ? 1.8 : this.bossPhase === 2 ? 1.38 : 1.0;
         const rateMult = (this.type === EnemyType.BOSS ? bossRate : this.aggression) * this.body.frozenFactor;
         if (!this.isDrawing) {
           this.fireTimer -= dt * rateMult;
@@ -542,11 +684,12 @@ export class EnemyAI {
           if (this.fireTimer <= 0) {
             this.isDrawing = true;
             this.drawTimer = 0;
-            // Boss leaps dramatically during Phase 2 & 3 volleys (or Hellfire jump pattern)
+            // Boss leaps dramatically during Phase 2 & 3 volleys
             if (
               this.type === EnemyType.BOSS &&
               this.body.grounded &&
-              ((this.bossPhase >= 2 && Math.random() < 0.48) || (this.bossVariant === 'apocalypse' && Math.random() < 0.38))
+              ((this.bossPhase >= 2 && Math.random() < 0.48) ||
+                ((this.bossVariant === 'apocalypse' || isDragonGroup || isGodGroup) && Math.random() < 0.38))
             ) {
               this.body.jump(13.2);
             }
@@ -559,7 +702,7 @@ export class EnemyAI {
           const drawRate =
             (this.type === EnemyType.FAST
               ? 1.65
-              : this.type === EnemyType.BOSS && this.bossPhase === 3
+              : this.type === EnemyType.BOSS && this.bossPhase >= 3
                 ? 1.58
                 : 1.12) *
             Math.min(1.35, this.aggression) *
@@ -574,12 +717,16 @@ export class EnemyAI {
             const bow = this.body.getBowOrigin();
             if (this.type === EnemyType.BOSS) {
               this.bossAttackPattern = (this.bossAttackPattern + 1) % 3;
-              const dmgBonus = this.bossPhase === 3 ? 1.32 : this.bossPhase === 2 ? 1.16 : 1.0;
+              const dmgBonus = this.bossPhase >= 4 ? 1.42 : this.bossPhase === 3 ? 1.32 : this.bossPhase === 2 ? 1.16 : 1.0;
 
               let count = 2;
               let spread = 0.11;
               let spdBonus = this.bossPhase * 1.6;
-              if (this.bossVariant === 'ultimate_emperor') {
+              if (this.bossVariant === 'supreme_god') {
+                count = this.bossPhase >= 4 ? 5 : this.bossPhase === 3 ? 4 : this.bossAttackPattern === 0 ? 4 : 3;
+                spread = 0.09;
+                spdBonus += 4.6;
+              } else if (this.bossVariant === 'ultimate_emperor' || isGodGroup) {
                 if (this.bossPhase === 1) {
                   count = this.bossAttackPattern === 0 ? 1 : 2;
                   spread = 0.09;
@@ -609,10 +756,10 @@ export class EnemyAI {
                   spread = count === 5 ? 0.088 : 0.095;
                   spdBonus += 3.8;
                 }
-              } else if (this.bossVariant === 'ice_dragon') {
+              } else if (this.bossVariant === 'ice_dragon' || isDragonGroup) {
                 count = this.bossPhase === 3 ? 5 : 3;
                 spread = 0.095;
-              } else if (this.bossVariant === 'combat_robot') {
+              } else if (this.bossVariant === 'combat_robot' || isRobotGroup) {
                 count = this.bossAttackPattern === 0 ? 3 : 2;
                 spread = 0.075;
                 spdBonus += 3.4;
@@ -644,15 +791,42 @@ export class EnemyAI {
                 const spreadOffset = (k - (count - 1) / 2) * spread;
                 const ang = baseAngle + spreadOffset + (Math.random() - 0.5) * this.stats.accuracySpread;
                 let arrowType: ArrowType = ArrowType.FIRE;
-                if (this.bossVariant === 'ultimate_emperor') {
+                if (this.bossVariant === 'supreme_god') {
+                  arrowType =
+                    k === Math.floor(count / 2)
+                      ? ArrowType.GOD
+                      : this.bossPhase >= 3
+                        ? k % 2 === 0 ? ArrowType.COSMIC : ArrowType.EMPEROR
+                        : k % 2 === 0 ? ArrowType.DRAGON : ArrowType.ELECTRIC;
+                } else if (isGodGroup) {
+                  arrowType =
+                    this.bossPhase >= 3 && k === Math.floor(count / 2)
+                      ? ArrowType.COSMIC
+                      : k % 2 === 0
+                        ? ArrowType.SHADOW
+                        : ArrowType.ELECTRIC;
+                } else if (isRobotGroup) {
+                  arrowType = this.bossAttackPattern === 1 ? ArrowType.EXPLOSIVE : ArrowType.LASER;
+                } else if (isDragonGroup) {
+                  arrowType =
+                    this.bossVariant === 'shadow_dragon'
+                      ? k % 2 === 0 ? ArrowType.SHADOW : ArrowType.DRAGON
+                      : k % 2 === 0 ? ArrowType.DRAGON : ArrowType.FIRE;
+                } else if (this.bossVariant === 'ultimate_emperor') {
                   if (this.bossPhase === 1) arrowType = k === 0 ? ArrowType.NORMAL : ArrowType.FIRE;
                   else if (this.bossPhase === 2) arrowType = k % 2 === 0 ? ArrowType.EXPLOSIVE : ArrowType.FIRE;
                   else if (this.bossPhase === 3) arrowType = k % 2 === 0 ? ArrowType.ELECTRIC : ArrowType.HEAVY;
                   else arrowType = k === Math.floor(count / 2) ? ArrowType.EMPEROR : k % 2 === 0 ? ArrowType.EXPLOSIVE : ArrowType.ELECTRIC;
-                } else if (this.bossVariant === 'undead_king') {
+                } else if (this.bossVariant === 'undead_king' || this.bossVariant === 'poison_hydra' || this.bossVariant === 'spider_king' || this.bossVariant === 'bone_emperor') {
                   arrowType = k % 2 === 0 ? ArrowType.POISON : ArrowType.NORMAL;
+                } else if (this.bossVariant === 'vampire_lord' || this.bossVariant === 'dark_angel' || this.bossVariant === 'shadow_emperor') {
+                  arrowType = k % 2 === 0 ? ArrowType.SHADOW : ArrowType.EXPLOSIVE;
+                } else if (this.bossVariant === 'cosmic_titan' || this.bossVariant === 'stone_titan') {
+                  arrowType = k % 2 === 0 ? ArrowType.COSMIC : ArrowType.LASER;
                 } else if (this.bossVariant === 'guardian_king') {
                   arrowType = k % 2 === 0 ? ArrowType.ELECTRIC : ArrowType.EXPLOSIVE;
+                } else if (this.bossVariant === 'frost_warlord') {
+                  arrowType = k === Math.floor(count / 2) && this.bossPhase >= 3 ? ArrowType.EXPLOSIVE : ArrowType.ICE;
                 } else if (this.bossVariant === 'ice_dragon') {
                   arrowType = k === Math.floor(count / 2) && this.bossPhase >= 2 ? ArrowType.EXPLOSIVE : ArrowType.ICE;
                 } else if (this.bossVariant === 'combat_robot') {
@@ -733,7 +907,7 @@ export class EnemyAI {
       this.body.drawCharge = 0;
     }
 
-    const speedBoost = this.type === EnemyType.BOSS && this.bossPhase >= 2 ? (this.bossPhase === 3 ? 1.55 : 1.32) : 1.0;
+    const speedBoost = this.type === EnemyType.BOSS && this.bossPhase >= 2 ? (this.bossPhase >= 3 ? 1.55 : 1.32) : 1.0;
     this.body.step(dt, platforms, this.stats.speed * speedBoost * Math.min(1.25, this.aggression));
 
     // Check if enemy got knocked off the arena!
@@ -757,25 +931,31 @@ export class EnemyAI {
     let bossGlowColor: number | null = null;
     let bossGlowIntensity = 0;
     if (this.type === EnemyType.BOSS && this.alive) {
-      if (this.bossVariant === 'ultimate_emperor') {
+      if (this.bossVariant === 'supreme_god' || this.bossVariant === 'dragon_god' || this.bossVariant === 'war_god') {
+        bossGlowColor = this.bossPhase >= 4 ? 0xfef08a : this.bossPhase === 3 ? 0xffd700 : 0xf59e0b;
+        bossGlowIntensity = this.bossPhase >= 4 ? 1.05 : this.bossPhase === 3 ? 0.78 : 0.45;
+      } else if (this.bossVariant === 'ultimate_emperor' || this.bossVariant === 'immortal_king') {
         bossGlowColor = this.bossPhase === 4 ? 0xff2d2d : this.bossPhase === 3 ? 0xffd700 : this.bossPhase === 2 ? 0xf59e0b : 0xb45309;
         bossGlowIntensity = this.bossPhase === 4 ? 0.95 : this.bossPhase === 3 ? 0.72 : this.bossPhase === 2 ? 0.48 : 0.25;
-      } else if (this.bossVariant === 'undead_king') {
+      } else if (this.bossVariant === 'undead_king' || this.bossVariant === 'spider_king' || this.bossVariant === 'poison_hydra') {
         bossGlowColor = 0x4ade80;
         bossGlowIntensity = this.bossPhase >= 2 ? 0.65 : 0.3;
-      } else if (this.bossVariant === 'ice_dragon') {
+      } else if (this.bossVariant === 'ice_dragon' || this.bossVariant === 'frost_warlord' || this.bossVariant === 'cosmic_titan') {
         bossGlowColor = 0x38bdf8;
-        bossGlowIntensity = this.bossPhase >= 2 ? 0.7 : 0.35;
-      } else if (this.bossVariant === 'combat_robot') {
+        bossGlowIntensity = this.bossPhase >= 2 ? 0.72 : 0.35;
+      } else if (this.bossVariant === 'combat_robot' || this.bossVariant === 'metal_warrior' || this.bossVariant === 'laser_titan' || this.bossVariant === 'mega_mech' || this.bossVariant === 'alien_commander' || this.bossVariant === 'ultimate_robot') {
         bossGlowColor = this.bossPhase >= 2 ? 0xf43f5e : 0x22d3ee;
         bossGlowIntensity = this.bossPhase >= 2 ? 0.75 : 0.38;
+      } else if (this.bossVariant === 'shadow_dragon' || this.bossVariant === 'dark_angel' || this.bossVariant === 'shadow_emperor' || this.bossVariant === 'dark_god_emperor' || this.bossVariant === 'world_eater' || this.bossVariant === 'vampire_lord') {
+        bossGlowColor = this.bossPhase >= 3 ? 0xf472b6 : 0xa855f7;
+        bossGlowIntensity = this.bossPhase >= 2 ? 0.8 : 0.4;
       } else if (this.bossVariant === 'sky_emperor') {
         bossGlowColor = this.bossPhase >= 3 ? 0xfde047 : 0x818cf8;
         bossGlowIntensity = this.bossPhase >= 2 ? 0.75 : 0.35;
-      } else if (this.bossVariant === 'apocalypse') {
+      } else if (this.bossVariant === 'apocalypse' || this.bossVariant === 'chaos_god' || this.bossVariant === 'destroyer_god') {
         bossGlowColor = this.bossPhase === 3 ? 0xe879f9 : this.bossPhase === 2 ? 0xff4d1a : 0x991b1b;
         bossGlowIntensity = this.bossPhase === 3 ? 0.85 : this.bossPhase === 2 ? 0.55 : 0.25;
-      } else if (this.bossVariant === 'hellfire' || this.bossVariant === 'demon_king') {
+      } else if (this.bossVariant === 'hellfire' || this.bossVariant === 'demon_king' || this.bossVariant === 'fire_dragon' || this.bossVariant === 'dragon_lord' || this.bossVariant === 'ancient_dragon_god' || this.bossVariant === 'three_headed_dragon') {
         bossGlowColor = this.bossPhase === 3 ? 0xffb347 : this.bossPhase === 2 ? 0xff4500 : 0x9a3412;
         bossGlowIntensity = this.bossPhase === 3 ? 0.75 : this.bossPhase === 2 ? 0.5 : 0.24;
       } else if (this.bossPhase >= 2) {
@@ -794,16 +974,16 @@ export class EnemyAI {
       shieldActive: this.shieldActive,
       shieldColor: this.invulnerable
         ? 0xfde047
-        : this.bossVariant === 'ultimate_emperor'
+        : this.bossVariant === 'ultimate_emperor' || this.bossVariant === 'supreme_god'
           ? 0xffd700
-          : this.bossVariant === 'ice_dragon'
+          : this.bossVariant === 'ice_dragon' || this.bossVariant === 'frost_warlord' || this.bossVariant === 'cosmic_titan'
             ? 0x38bdf8
-            : this.bossVariant === 'apocalypse'
+            : this.bossVariant === 'apocalypse' || this.bossVariant === 'dark_god_emperor'
               ? 0xc084fc
               : 0xff6b22,
     });
 
-    return { shots, dotDamage, fellOff, phaseChanged, summonTriggered, summonKind, groundSlamTriggered };
+    return { shots, dotDamage, fellOff, phaseChanged, summonTriggered, summonKind, groundSlamTriggered, bossSpecial };
   }
 
   public dispose(): void {

@@ -22,6 +22,18 @@ const BOW_WOOD_BY_TYPE: Record<ArrowType, number> = {
   [ArrowType.PIERCING]: 0x18324f,
   [ArrowType.HOMING]: 0x361c4d,
   [ArrowType.EMPEROR]: 0x140d0a,
+  [ArrowType.RAINBOW]: 0x3b1e54,
+  [ArrowType.KNIFE]: 0x3f1d1d,
+  [ArrowType.BULLET]: 0x453512,
+  [ArrowType.SWORD]: 0x1e293b,
+  [ArrowType.BOMB]: 0x261f1d,
+  [ArrowType.DYNAMITE]: 0x5c1818,
+  [ArrowType.AXE]: 0x3d2212,
+  [ArrowType.DRAGON]: 0x450a0a,
+  [ArrowType.LASER]: 0x0f172a,
+  [ArrowType.SHADOW]: 0x1e1033,
+  [ArrowType.COSMIC]: 0x172554,
+  [ArrowType.GOD]: 0x140f0a,
 };
 
 const BOW_TRIM_BY_TYPE: Record<ArrowType, number> = {
@@ -39,6 +51,18 @@ const BOW_TRIM_BY_TYPE: Record<ArrowType, number> = {
   [ArrowType.PIERCING]: 0x38bdf8,
   [ArrowType.HOMING]: 0xc084fc,
   [ArrowType.EMPEROR]: 0xffd700,
+  [ArrowType.RAINBOW]: 0xf472b6,
+  [ArrowType.KNIFE]: 0xe2e8f0,
+  [ArrowType.BULLET]: 0xfacc15,
+  [ArrowType.SWORD]: 0x60a5fa,
+  [ArrowType.BOMB]: 0xff5a1f,
+  [ArrowType.DYNAMITE]: 0xef4444,
+  [ArrowType.AXE]: 0xf97316,
+  [ArrowType.DRAGON]: 0xff5a1f,
+  [ArrowType.LASER]: 0x22d3ee,
+  [ArrowType.SHADOW]: 0xc084fc,
+  [ArrowType.COSMIC]: 0x38bdf8,
+  [ArrowType.GOD]: 0xffd700,
 };
 
 export const WeaponPreview3D: React.FC<WeaponPreview3DProps> = ({ arrowType }) => {
@@ -71,58 +95,77 @@ export const WeaponPreview3D: React.FC<WeaponPreview3DProps> = ({ arrowType }) =
     camera.position.set(0, 0.35, 3.1);
     camera.lookAt(0, 0, 0);
 
-    // Three-point studio lighting tinted by weapon element
+    // Dramatic forge three-point spotlighting tinted by weapon element
     const spec = ARROW_SPECS[arrowType];
-    const keyLight = new THREE.DirectionalLight(0xffe7ba, 2.4);
-    keyLight.position.set(3, 4, 4);
+    const keyLight = new THREE.DirectionalLight(0xfff1d6, 3.0);
+    keyLight.position.set(3.2, 4.2, 4.2);
     scene.add(keyLight);
 
-    const fillLight = new THREE.HemisphereLight(0x9fbce8, 0x261d14, 0.9);
+    const fillLight = new THREE.HemisphereLight(0x7dd3fc, 0x1e293b, 1.1);
     scene.add(fillLight);
 
-    const rimLight = new THREE.PointLight(spec.color, 3.2, 10);
-    rimLight.position.set(-2.2, 1.2, -1.5);
+    const rimLight = new THREE.PointLight(spec.color, 3.8, 12);
+    rimLight.position.set(-2.4, 1.4, -1.5);
     scene.add(rimLight);
 
-    // Floating pedestal ring
-    const ringGeo = new THREE.TorusGeometry(0.95, 0.018, 12, 48);
+    // Glowing forge pedestal ring
+    const ringGeo = new THREE.TorusGeometry(0.95, 0.022, 12, 48);
     const ringMat = new THREE.MeshBasicMaterial({
       color: spec.color,
       transparent: true,
-      opacity: 0.45,
+      opacity: 0.78,
     });
     const ring = new THREE.Mesh(ringGeo, ringMat);
     ring.rotation.x = Math.PI / 2;
     ring.position.y = -0.82;
     scene.add(ring);
 
-    // Real composite 3D bow + nocked arrow(s) from weapons.ts
+    // Real composite 3D bow + nocked arrow(s) OR oversized standalone weapon showcase
     const displayGroup = new THREE.Group();
-    const bowRig = buildBowRig(BOW_WOOD_BY_TYPE[arrowType], BOW_TRIM_BY_TYPE[arrowType], 1.15);
-    bowRig.setArrowType(arrowType);
-    bowRig.updateDraw(0.45);
-    bowRig.group.position.set(-0.08, 0.04, 0);
-    displayGroup.add(bowRig.group);
-
-    // For multi-shot showcases, fan extra arrows cleanly around the center shaft
+    const standalone =
+      arrowType === ArrowType.KNIFE ||
+      arrowType === ArrowType.BULLET ||
+      arrowType === ArrowType.SWORD ||
+      arrowType === ArrowType.BOMB ||
+      arrowType === ArrowType.DYNAMITE ||
+      arrowType === ArrowType.AXE;
     const extraMeshes: THREE.Object3D[] = [];
-    const extraAngles =
-      arrowType === ArrowType.FIVE_SPREAD
-        ? [-0.28, -0.14, 0.14, 0.28]
-        : arrowType === ArrowType.TRIPLE || arrowType === ArrowType.EMPEROR
-          ? [-0.19, 0.19]
-          : arrowType === ArrowType.DOUBLE
-            ? [0.12]
-            : [];
-    for (const ang of extraAngles) {
-      const extra = buildArrowMesh(arrowType, 1.15);
-      extra.position.set(0.18, ang * 0.8, 0);
-      extra.rotation.z = ang;
-      displayGroup.add(extra);
-      extraMeshes.push(extra);
+
+    if (standalone) {
+      const heroModel = buildArrowMesh(arrowType, arrowType === ArrowType.BOMB || arrowType === ArrowType.DYNAMITE ? 2.1 : 1.75);
+      displayGroup.add(heroModel);
+      extraMeshes.push(heroModel);
+    } else {
+      const bowRig = buildBowRig(BOW_WOOD_BY_TYPE[arrowType], BOW_TRIM_BY_TYPE[arrowType], 1.15);
+      bowRig.setArrowType(arrowType);
+      bowRig.updateDraw(0.45);
+      bowRig.group.position.set(-0.08, 0.04, 0);
+      displayGroup.add(bowRig.group);
+
+      const extraAngles =
+        arrowType === ArrowType.FIVE_SPREAD || arrowType === ArrowType.GOD
+          ? [-0.28, -0.14, 0.14, 0.28]
+          : arrowType === ArrowType.TRIPLE ||
+              arrowType === ArrowType.EMPEROR ||
+              arrowType === ArrowType.RAINBOW ||
+              arrowType === ArrowType.DRAGON ||
+              arrowType === ArrowType.COSMIC
+            ? [-0.19, 0.19]
+            : arrowType === ArrowType.DOUBLE ||
+                arrowType === ArrowType.LASER ||
+                arrowType === ArrowType.SHADOW
+              ? [0.12]
+              : [];
+      for (const ang of extraAngles) {
+        const extra = buildArrowMesh(arrowType, 1.15);
+        extra.position.set(0.18, ang * 0.8, 0);
+        extra.rotation.z = ang;
+        displayGroup.add(extra);
+        extraMeshes.push(extra);
+      }
     }
 
-    displayGroup.rotation.z = 0.22;
+    displayGroup.rotation.z = standalone ? 0.18 : 0.22;
     scene.add(displayGroup);
 
     const onResize = () => {
