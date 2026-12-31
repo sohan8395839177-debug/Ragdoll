@@ -484,7 +484,7 @@ input[type='range'].game-slider::-moz-range-thumb {
   transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.35s ease;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 1024px) and (min-height: 560px) {
   .console-3d {
     transform: rotateY(-8deg) rotateX(2deg);
   }
@@ -601,6 +601,50 @@ input[type='range'].game-slider::-moz-range-thumb {
     0 5px 0 rgba(6, 11, 23, 0.92),
     0 14px 28px rgba(0, 0, 0, 0.52);
 }
+
+/* Compact 16:9 / 20:9 phone-landscape refinements (height <= 540px) */
+@media (max-height: 540px) {
+  .console-3d {
+    border-radius: 18px;
+    padding: 0.65rem 0.75rem !important;
+    gap: 0.4rem !important;
+    box-shadow:
+      inset 0 1.5px 0 rgba(255, 255, 255, 0.22),
+      inset 0 -2px 0 rgba(2, 6, 23, 0.65),
+      0 6px 0 rgba(7, 13, 27, 0.92),
+      0 18px 36px rgba(0, 0, 0, 0.7);
+  }
+  .play-slab-3d {
+    border-radius: 14px;
+    padding: 0.5rem 0.85rem !important;
+    box-shadow:
+      inset 0 2px 1px rgba(255, 255, 255, 0.75),
+      0 4px 0 #7A3208,
+      0 10px 20px rgba(245, 158, 11, 0.36);
+  }
+  .tile-3d {
+    border-radius: 12px;
+    padding: 0.42rem 0.55rem !important;
+    gap: 0.45rem !important;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.2),
+      0 3px 0 rgba(7, 13, 27, 0.95);
+  }
+  .medallion-3d {
+    width: 1.85rem !important;
+    height: 1.85rem !important;
+    border-radius: 0.55rem !important;
+  }
+  .stat-capsule-3d {
+    border-radius: 12px;
+    padding: 0.4rem 0.75rem !important;
+    gap: 0.75rem !important;
+  }
+  .landscape-hide-short {
+    display: none !important;
+  }
+}
+
 @keyframes floatSlow {
   0%, 100% { transform: translateY(0px); }
   50% { transform: translateY(-6px); }

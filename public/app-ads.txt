@@ -1,0 +1,4 @@
+# Google AdMob Authorized Sellers for Apps (app-ads.txt)
+# Required at your developer website root for Google Play Store AdMob apps.
+# Replace pub-0000000000000000 with your real AdMob publisher ID before going live:
+# google.com, pub-XXXXXXXXXXXXXXXX, DIRECT, f08c47fec0942fa0

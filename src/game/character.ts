@@ -532,11 +532,17 @@ export class RagdollVisual {
       this.headGroup.rotateZ(Math.max(-0.45, Math.min(0.45, localPitch * 0.35)));
     }
 
-    // Position and rotate bow at left hand
+    // Position and rotate bow at left hand (with subtle recoil kickback on release)
     const lh = nodes[NodeIdx.L_HAND];
-    this.bowRig.group.position.set(lh.x, lh.y, lh.z + 0.08);
+    const recoil = body.isRagdoll ? 0 : body.bowRecoil;
+    const kick = recoil * 0.14 * body.scale;
+    this.bowRig.group.position.set(
+      lh.x - Math.cos(body.aimAngle) * kick,
+      lh.y - Math.sin(body.aimAngle) * kick,
+      lh.z + 0.08
+    );
     this.bowRig.group.rotation.set(0, 0, body.aimAngle);
-    this.bowRig.updateDraw(body.isRagdoll ? 0 : body.drawCharge);
+    this.bowRig.updateDraw(body.isRagdoll ? 0 : body.drawCharge, recoil);
 
     // Update contact shadow on surface directly beneath pelvis
     const heightAbove = Math.max(0, pel.y - groundY);

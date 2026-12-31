@@ -1119,7 +1119,7 @@ export interface BowRig {
   group: THREE.Group;
   stringLine: THREE.Line;
   loadedArrowAnchor: THREE.Group;
-  updateDraw: (charge: number) => void;
+  updateDraw: (charge: number, recoil?: number) => void;
   setArrowType: (type: ArrowType) => void;
   currentArrowType: ArrowType;
 }
@@ -1198,10 +1198,12 @@ export function buildBowRig(woodColor = 0x6f4321, trimColor = 0xd6a648, scale = 
   loadedArrowAnchor.visible = false;
   group.add(loadedArrowAnchor);
 
-  const updateDraw = (charge: number) => {
+  const updateDraw = (charge: number, recoil = 0) => {
     const pull = Math.max(0, Math.min(1, charge));
-    const pullX = -0.21 - pull * 0.56;
-    const tipBendX = -0.21 - pull * 0.11;
+    const released = pull <= 0.02 && recoil > 0;
+    const twang = released ? Math.sin(recoil * Math.PI * 5.5) * recoil * 0.22 : 0;
+    const pullX = -0.21 - pull * 0.56 + twang;
+    const tipBendX = -0.21 - pull * 0.11 + twang * 0.22;
     const tipBendY = 0.8 - pull * 0.06;
 
     const attr = stringGeo.getAttribute('position') as THREE.BufferAttribute;
@@ -1210,8 +1212,9 @@ export function buildBowRig(woodColor = 0x6f4321, trimColor = 0xd6a648, scale = 
     attr.setXYZ(2, tipBendX, -tipBendY, 0);
     attr.needsUpdate = true;
 
-    // Slight bow flex
-    limbMesh.scale.set(1 + pull * 0.12, 1 - pull * 0.05, 1);
+    // Slight bow flex on draw & snap-recoil right after release
+    const recoilSnap = released ? recoil * 0.08 : 0;
+    limbMesh.scale.set(1 + pull * 0.12 - recoilSnap, 1 - pull * 0.05 + recoilSnap * 0.5, 1);
 
     // Position nocked arrow so nock meets string pullX
     loadedArrowAnchor.visible = pull > 0.02;

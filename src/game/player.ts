@@ -124,7 +124,13 @@ export class PlayerHero {
     return dmg;
   }
 
-  public update(dt: number, platforms: PlatformDef[], moveDir: number, jumpRequested: boolean): boolean {
+  public update(
+    dt: number,
+    platforms: PlatformDef[],
+    moveDir: number,
+    jumpRequested: boolean,
+    crouchRequested = false
+  ): boolean {
     let jumped = false;
 
     if (this.hitFlash > 0) this.hitFlash = Math.max(0, this.hitFlash - dt);
@@ -157,18 +163,21 @@ export class PlayerHero {
 
     if (!this.body.isRagdoll) {
       this.body.moveInput = moveDir;
+      this.body.crouching = crouchRequested && !jumpRequested;
       this.body.facing = Math.cos(this.aimAngle) >= 0 ? 1 : -1;
       this.body.aimAngle = this.aimAngle;
 
       if (jumpRequested && this.stamina >= 8) {
         if (this.coyoteTimer > 0) {
           this.body.grounded = true;
+          this.body.crouching = false;
           if (this.body.jump(this.jumpPower, false)) {
             this.stamina = Math.max(0, this.stamina - 10);
             this.coyoteTimer = 0;
             jumped = true;
           }
         } else if (this.airJumpsLeft > 0 && this.body.rootVy < 6.5) {
+          this.body.crouching = false;
           if (this.body.jump(this.jumpPower * 0.92, true)) {
             this.stamina = Math.max(0, this.stamina - 10);
             this.airJumpsLeft--;

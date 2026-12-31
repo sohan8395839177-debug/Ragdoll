@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
   ArrowUp,
   Axe,
   Bomb,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   ChevronUp,
   Coins,
   Crosshair,
@@ -37,54 +38,115 @@ interface GameHUDProps {
   onSelectArrow: (type: ArrowType) => void;
   onPause: () => void;
   onMobileMove: (dir: number) => void;
+  onMobileDown: (active: boolean) => void;
   onMobileJump: () => void;
   onQuickShoot: () => void;
   onCycleSpecial: () => void;
 }
 
-const SteeringWheel: React.FC<{ onMove: (dir: number) => void }> = ({ onMove }) => {
+interface SteeringWheelProps {
+  onMove: (dir: number) => void;
+  onJump: () => void;
+  onDownChange: (active: boolean) => void;
+}
+
+const SteeringWheel: React.FC<SteeringWheelProps> = ({ onMove, onJump, onDownChange }) => {
   const [angle, setAngle] = useState(0);
   const [knobOffset, setKnobOffset] = useState({ x: 0, y: 0 });
   const [active, setActive] = useState(false);
+  const [upActive, setUpActive] = useState(false);
+  const [downActive, setDownActive] = useState(false);
+  const [leftActive, setLeftActive] = useState(false);
+  const [rightActive, setRightActive] = useState(false);
   const wheelRef = React.useRef<HTMLDivElement | null>(null);
   const pointerIdRef = React.useRef<number | null>(null);
-  const centerRef = React.useRef({ x: 0, y: 0, r: 44 });
+  const centerRef = React.useRef({ x: 0, y: 0, r: 64 });
+  const jumpLatchedRef = React.useRef(false);
+  const downRef = React.useRef(false);
+  const onMoveRef = React.useRef(onMove);
+  const onDownRef = React.useRef(onDownChange);
+  const onJumpRef = React.useRef(onJump);
+
+  onMoveRef.current = onMove;
+  onDownRef.current = onDownChange;
+  onJumpRef.current = onJump;
+
+  React.useEffect(() => {
+    return () => {
+      onMoveRef.current(0);
+      if (downRef.current) {
+        downRef.current = false;
+        onDownRef.current(false);
+      }
+    };
+  }, []);
+
+  const setDown = (next: boolean) => {
+    if (downRef.current === next) return;
+    downRef.current = next;
+    setDownActive(next);
+    onDownRef.current(next);
+  };
 
   const applyFromPoint = (clientX: number, clientY: number) => {
     const { x: cx, y: cy, r } = centerRef.current;
     const dx = clientX - cx;
     const dy = clientY - cy;
-    const maxShift = Math.max(18, r * 0.52);
+    const maxShift = Math.max(22, r * 0.48);
     const dist = Math.hypot(dx, dy);
     const clampedX = dist > maxShift ? (dx / dist) * maxShift : dx;
     const clampedY = dist > maxShift ? (dy / dist) * maxShift : dy;
 
-    const raw = Math.max(-1, Math.min(1, clampedX / maxShift));
-    const norm = Math.abs(raw) < 0.12 ? 0 : raw;
+    const rawX = Math.max(-1, Math.min(1, clampedX / maxShift));
+    const rawY = Math.max(-1, Math.min(1, clampedY / maxShift));
+    const pureVertical = Math.abs(rawY) > 0.85 && Math.abs(rawX) < 0.38;
+    const normX = pureVertical || Math.abs(rawX) < 0.14 ? 0 : rawX;
 
-    setKnobOffset({ x: clampedX, y: clampedY * 0.35 });
-    setAngle(raw * 72);
-    onMove(norm);
+    // Top green zone: tap or push UP to trigger Jump (latched until returned near center)
+    const isUpZone = rawY < -0.46;
+    if (isUpZone) {
+      setUpActive(true);
+      if (!jumpLatchedRef.current) {
+        jumpLatchedRef.current = true;
+        onJumpRef.current();
+      }
+    } else if (rawY > -0.26) {
+      setUpActive(false);
+      jumpLatchedRef.current = false;
+    }
+
+    // Bottom blue zone: tap-hold or push DOWN to crouch / fast-drop
+    const isDownZone = rawY > 0.42;
+    setDown(isDownZone);
+
+    // Left / Right zones: BACK & FWD steering indicators
+    setLeftActive(normX < -0.14);
+    setRightActive(normX > 0.14);
+
+    setKnobOffset({ x: clampedX, y: clampedY });
+    setAngle(rawX * 64);
+    onMoveRef.current(normX);
   };
 
   const resetWheel = () => {
     pointerIdRef.current = null;
+    jumpLatchedRef.current = false;
     setActive(false);
+    setUpActive(false);
+    setDown(false);
+    setLeftActive(false);
+    setRightActive(false);
     setAngle(0);
     setKnobOffset({ x: 0, y: 0 });
-    onMove(0);
+    onMoveRef.current(0);
   };
 
   return (
-    <div className="flex flex-col items-center gap-1 select-none touch-none">
+    <div className="relative flex flex-col items-center select-none touch-none">
       <div
         ref={wheelRef}
-        role="slider"
-        aria-label="Steering wheel movement control"
-        aria-valuemin={-100}
-        aria-valuemax={100}
-        aria-valuenow={Math.round((angle / 72) * 100)}
-        tabIndex={0}
+        role="application"
+        aria-label="4-way movement wheel with jump, down, back, and forward buttons"
         onPointerDown={(e) => {
           e.stopPropagation();
           e.preventDefault();
@@ -119,60 +181,146 @@ const SteeringWheel: React.FC<{ onMove: (dir: number) => void }> = ({ onMove }) 
         onLostPointerCapture={() => {
           if (pointerIdRef.current !== null) resetWheel();
         }}
-        className={`relative w-28 h-28 sm:w-30 sm:h-30 rounded-full flex items-center justify-center touch-none cursor-grab active:cursor-grabbing transition-shadow backdrop-blur-md ${
-          active
-            ? 'shadow-[0_0_28px_rgba(245,196,81,0.55),inset_0_0_20px_rgba(0,0,0,0.8)]'
-            : 'shadow-[0_10px_26px_rgba(0,0,0,0.75),inset_0_0_16px_rgba(0,0,0,0.75)]'
+        className={`relative w-[132px] h-[132px] sm:w-[138px] sm:h-[138px] rounded-full flex items-center justify-center touch-none cursor-grab active:cursor-grabbing transition-shadow backdrop-blur-md ${
+          upActive
+            ? 'shadow-[0_0_28px_rgba(34,197,94,0.65),inset_0_0_20px_rgba(0,0,0,0.8)]'
+            : downActive
+              ? 'shadow-[0_0_28px_rgba(56,189,248,0.68),inset_0_0_20px_rgba(0,0,0,0.8)]'
+              : leftActive
+                ? 'shadow-[0_0_28px_rgba(245,196,81,0.65),inset_0_0_20px_rgba(0,0,0,0.8)]'
+                : rightActive
+                  ? 'shadow-[0_0_28px_rgba(251,146,60,0.65),inset_0_0_20px_rgba(0,0,0,0.8)]'
+                  : active
+                    ? 'shadow-[0_0_26px_rgba(245,196,81,0.52),inset_0_0_20px_rgba(0,0,0,0.8)]'
+                    : 'shadow-[0_10px_26px_rgba(0,0,0,0.75),inset_0_0_16px_rgba(0,0,0,0.75)]'
         }`}
         style={{
           background:
             'radial-gradient(circle at 42% 30%, rgba(30,41,59,0.88) 0%, rgba(15,23,42,0.92) 64%, rgba(6,9,16,0.96) 100%)',
-          border: active ? '2.5px solid #F5C451' : '2px solid rgba(245,196,81,0.55)',
+          border: upActive
+            ? '2.5px solid #4ADE80'
+            : downActive
+              ? '2.5px solid #38BDF8'
+              : leftActive
+                ? '2.5px solid #FCD34D'
+                : rightActive
+                  ? '2.5px solid #FB923C'
+                  : active
+                    ? '2.5px solid #F5C451'
+                    : '2px solid rgba(245,196,81,0.58)',
         }}
       >
-        <ChevronLeft
-          className={`absolute left-1.5 w-4 h-4 pointer-events-none transition-all ${
-            angle < -12 ? 'text-[#FFE07D] scale-115 drop-shadow-[0_0_6px_rgba(245,196,81,0.95)]' : 'text-slate-400/50'
-          }`}
-        />
-        <ChevronRight
-          className={`absolute right-1.5 w-4 h-4 pointer-events-none transition-all ${
-            angle > 12 ? 'text-[#FFE07D] scale-115 drop-shadow-[0_0_6px_rgba(245,196,81,0.95)]' : 'text-slate-400/50'
-          }`}
-        />
-
-        {/* Rotating Machined Gold & Chrome Wheel */}
+        {/* TOP GREEN ARROW: Integrated JUMP zone */}
         <div
-          className="relative w-[82px] h-[82px] rounded-full border-[5px] border-[#F5C451]/85 flex items-center justify-center pointer-events-none"
+          className={`pointer-events-none absolute top-1 left-1/2 -translate-x-1/2 z-10 flex flex-col items-center justify-center w-10 h-6 rounded-full border transition-all duration-100 ${
+            upActive
+              ? 'bg-emerald-400 border-emerald-100 text-[#052E16] scale-110 shadow-[0_0_14px_rgba(74,222,128,0.95)]'
+              : 'bg-emerald-500/25 border-emerald-400/75 text-emerald-300 shadow-[0_0_8px_rgba(34,197,94,0.35)]'
+          }`}
+        >
+          <ArrowUp className="w-3.5 h-3.5 stroke-[3]" />
+          <span className="text-[6px] font-display font-bold uppercase leading-none tracking-wider -mt-0.5">
+            Jump
+          </span>
+        </div>
+
+        {/* BOTTOM BLUE ARROW: Integrated DOWN / Crouch mode zone */}
+        <div
+          className={`pointer-events-none absolute bottom-1 left-1/2 -translate-x-1/2 z-10 flex flex-col items-center justify-center w-10 h-6 rounded-full border transition-all duration-100 ${
+            downActive
+              ? 'bg-sky-400 border-sky-100 text-[#082F49] scale-110 shadow-[0_0_14px_rgba(56,189,248,0.95)]'
+              : 'bg-sky-500/25 border-sky-400/75 text-sky-300 shadow-[0_0_8px_rgba(56,189,248,0.35)]'
+          }`}
+        >
+          <span className="text-[6px] font-display font-bold uppercase leading-none tracking-wider -mb-0.5">
+            Down
+          </span>
+          <ArrowDown className="w-3.5 h-3.5 stroke-[3]" />
+        </div>
+
+        {/* LEFT AMBER ARROW: Integrated BACK button */}
+        <div
+          className={`pointer-events-none absolute left-1 top-1/2 -translate-y-1/2 z-10 flex flex-col items-center justify-center w-8 h-7 rounded-full border transition-all duration-100 ${
+            leftActive
+              ? 'bg-amber-400 border-amber-100 text-[#451A03] scale-110 shadow-[0_0_14px_rgba(251,191,36,0.95)]'
+              : 'bg-amber-500/22 border-amber-400/75 text-amber-200 shadow-[0_0_8px_rgba(245,196,81,0.32)]'
+          }`}
+        >
+          <ArrowLeft className="w-3.5 h-3.5 stroke-[3]" />
+          <span className="text-[5.5px] font-display font-bold uppercase leading-none tracking-wider -mt-0.5">
+            Back
+          </span>
+        </div>
+
+        {/* RIGHT ORANGE ARROW: Integrated FWD (straight) button */}
+        <div
+          className={`pointer-events-none absolute right-1 top-1/2 -translate-y-1/2 z-10 flex flex-col items-center justify-center w-8 h-7 rounded-full border transition-all duration-100 ${
+            rightActive
+              ? 'bg-orange-400 border-orange-100 text-[#431407] scale-110 shadow-[0_0_14px_rgba(251,146,60,0.95)]'
+              : 'bg-orange-500/22 border-orange-400/75 text-orange-200 shadow-[0_0_8px_rgba(251,146,60,0.32)]'
+          }`}
+        >
+          <ArrowRight className="w-3.5 h-3.5 stroke-[3]" />
+          <span className="text-[5.5px] font-display font-bold uppercase leading-none tracking-wider -mt-0.5">
+            Fwd
+          </span>
+        </div>
+
+        {/* Rotating Machined Gold & Chrome Inner Wheel */}
+        <div
+          className="relative w-[68px] h-[68px] sm:w-[72px] sm:h-[72px] rounded-full border-[4px] border-[#F5C451]/75 flex items-center justify-center pointer-events-none"
           style={{
             transform: `rotate(${angle}deg)`,
             transition: active ? 'none' : 'transform 160ms ease-out',
-            boxShadow: 'inset 0 2px 6px rgba(0,0,0,0.85), 0 0 12px rgba(245,196,81,0.35)',
+            boxShadow: 'inset 0 2px 6px rgba(0,0,0,0.85), 0 0 10px rgba(245,196,81,0.25)',
           }}
         >
-          <span className="absolute -top-[5px] w-3.5 h-[5px] rounded-full bg-[#FF6B2B] shadow-[0_0_8px_rgba(255,107,43,0.95)]" />
-          <span className="absolute w-full h-[5px] bg-gradient-to-r from-[#92400E] via-[#FFE07D] to-[#92400E] rounded-full" />
-          <span className="absolute top-1/2 left-1/2 -translate-x-1/2 w-[5px] h-1/2 bg-gradient-to-b from-[#FFE07D] to-[#92400E] rounded-full" />
-          <span className="absolute -left-[5px] w-[5px] h-4 rounded-full bg-slate-900 border border-[#F5C451]" />
-          <span className="absolute -right-[5px] w-[5px] h-4 rounded-full bg-slate-900 border border-[#F5C451]" />
+          <span className="absolute -top-[4px] w-3 h-[4px] rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(74,222,128,0.9)]" />
+          <span className="absolute -bottom-[4px] w-3 h-[4px] rounded-full bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.9)]" />
+          <span className="absolute w-full h-[4px] bg-gradient-to-r from-[#92400E] via-[#FFE07D] to-[#92400E] rounded-full" />
+          <span className="absolute top-1/2 left-1/2 -translate-x-1/2 w-[4px] h-1/2 bg-gradient-to-b from-[#FFE07D] to-[#92400E] rounded-full" />
+          <span className="absolute -left-[4px] w-[4px] h-3 rounded-full bg-amber-300 shadow-[0_0_6px_rgba(251,191,36,0.8)]" />
+          <span className="absolute -right-[4px] w-[4px] h-3 rounded-full bg-orange-400 shadow-[0_0_6px_rgba(251,146,60,0.8)]" />
         </div>
 
         {/* Center Draggable Ember-Gold Hub */}
         <div
-          className="absolute w-10 h-10 rounded-full border-2 border-[#FFF2BE] flex items-center justify-center pointer-events-none"
+          className="absolute w-9 h-9 rounded-full border-2 flex items-center justify-center pointer-events-none"
           style={{
             transform: `translate(${knobOffset.x}px, ${knobOffset.y}px)`,
-            transition: active ? 'none' : 'transform 160ms ease-out',
-            background: 'radial-gradient(circle at 35% 28%, #FFF2BE 0%, #F5A623 52%, #B45309 100%)',
-            boxShadow: '0 4px 12px rgba(0,0,0,0.8), 0 0 14px rgba(245,166,35,0.55)',
+            transition: active ? 'none' : 'transform 140ms ease-out',
+            borderColor: upActive
+              ? '#BBF7D0'
+              : downActive
+                ? '#BAE6FD'
+                : leftActive
+                  ? '#FEF08A'
+                  : rightActive
+                    ? '#FED7AA'
+                    : '#FFF2BE',
+            background: upActive
+              ? 'radial-gradient(circle at 35% 28%, #DCFCE7 0%, #22C55E 56%, #15803D 100%)'
+              : downActive
+                ? 'radial-gradient(circle at 35% 28%, #E0F2FE 0%, #0EA5E9 56%, #0369A1 100%)'
+                : leftActive
+                  ? 'radial-gradient(circle at 35% 28%, #FEF9C3 0%, #F59E0B 56%, #B45309 100%)'
+                  : rightActive
+                    ? 'radial-gradient(circle at 35% 28%, #FFEDD5 0%, #F97316 56%, #C2410C 100%)'
+                    : 'radial-gradient(circle at 35% 28%, #FFF2BE 0%, #F5A623 52%, #B45309 100%)',
+            boxShadow: upActive
+              ? '0 4px 12px rgba(0,0,0,0.8), 0 0 16px rgba(74,222,128,0.65)'
+              : downActive
+                ? '0 4px 12px rgba(0,0,0,0.8), 0 0 16px rgba(56,189,248,0.65)'
+                : leftActive
+                  ? '0 4px 12px rgba(0,0,0,0.8), 0 0 16px rgba(251,191,36,0.65)'
+                  : rightActive
+                    ? '0 4px 12px rgba(0,0,0,0.8), 0 0 16px rgba(251,146,60,0.65)'
+                    : '0 4px 12px rgba(0,0,0,0.8), 0 0 14px rgba(245,166,35,0.55)',
           }}
         >
-          <span className="w-3.5 h-3.5 rounded-full bg-slate-950/85 border border-[#F5C451]/70" />
+          <span className="w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-full bg-slate-950/85 border border-white/40" />
         </div>
       </div>
-      <span className="font-display text-[9px] font-bold tracking-[0.26em] uppercase text-[#FFE07D] drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] pointer-events-none">
-        Steer
-      </span>
     </div>
   );
 };
@@ -242,6 +390,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   onSelectArrow,
   onPause,
   onMobileMove,
+  onMobileDown,
   onMobileJump,
   onQuickShoot,
   onCycleSpecial,
@@ -360,34 +509,34 @@ export const GameHUD: React.FC<GameHUDProps> = ({
         ))}
 
       {/* ===== TOP BAR ===== */}
-      <div className="absolute top-0 left-0 right-0 flex items-start justify-between gap-2 sm:gap-3 p-2 sm:p-3.5">
+      <div className="absolute top-0 left-0 right-0 flex items-start justify-between gap-1.5 lg:gap-3 p-1.5 lg:p-3.5">
         {/* TOP LEFT: Player Portrait + Vibrant Emerald HP + Electric Cyan Stamina */}
-        <div className="pointer-events-auto game-glass clip-game-sm flex items-center gap-2 sm:gap-2.5 px-2.5 py-2 min-w-[186px] sm:min-w-[272px]">
-          <div className="relative w-10 h-10 sm:w-12 sm:h-12 rounded-lg overflow-hidden border-2 border-[#F5C451] bg-slate-900 shrink-0 shadow-[0_0_14px_rgba(245,196,81,0.3)]">
+        <div className="pointer-events-auto game-glass clip-game-sm flex items-center gap-1.5 lg:gap-2.5 px-1.5 py-1 lg:px-2.5 lg:py-2 min-w-[136px] sm:min-w-[168px] lg:min-w-[272px]">
+          <div className="relative w-7 h-7 sm:w-8 sm:h-8 lg:w-12 lg:h-12 rounded-md lg:rounded-lg overflow-hidden border border-[#F5C451] lg:border-2 bg-slate-900 shrink-0 shadow-[0_0_10px_rgba(245,196,81,0.28)]">
             <img
               src={PLAYER_AVATAR_URL}
               alt="Player portrait"
               referrerPolicy="no-referrer"
               className="w-full h-full object-cover object-top"
             />
-            <div className="absolute bottom-0 right-0 px-1 py-px bg-slate-950/92 border-t border-l border-[#F5C451]/50 text-[9px] font-mono-num font-bold text-[#FFE07D] inline-flex items-center gap-0.5 leading-tight">
-              <Shield className="w-2.5 h-2.5 text-[#F5C451]" />
+            <div className="absolute bottom-0 right-0 px-0.5 lg:px-1 py-px bg-slate-950/92 border-t border-l border-[#F5C451]/50 text-[7px] lg:text-[9px] font-mono-num font-bold text-[#FFE07D] inline-flex items-center gap-px lg:gap-0.5 leading-none lg:leading-tight">
+              <Shield className="w-2 h-2 lg:w-2.5 lg:h-2.5 text-[#F5C451]" />
               {snap.playerArmor}
             </div>
           </div>
 
           <div className="flex-1 min-w-0">
-            <div className="mb-1.5">
-              <div className="flex items-center justify-between text-[9px] sm:text-[10px] font-mono-num font-bold text-white mb-0.5">
-                <span className="inline-flex items-center gap-1 text-emerald-400">
-                  <Heart className="w-2.5 h-2.5 fill-emerald-400" />
+            <div className="mb-0.5 lg:mb-1.5">
+              <div className="flex items-center justify-between text-[8px] lg:text-[10px] font-mono-num font-bold text-white leading-none mb-0.5">
+                <span className="inline-flex items-center gap-0.5 lg:gap-1 text-emerald-400">
+                  <Heart className="w-2 h-2 lg:w-2.5 lg:h-2.5 fill-emerald-400" />
                   HP
                 </span>
                 <span>
                   {snap.playerHp}/{snap.playerMaxHp}
                 </span>
               </div>
-              <div className="game-well h-2.5 w-full rounded-xs overflow-hidden">
+              <div className="game-well h-1.5 lg:h-2.5 w-full rounded-xs overflow-hidden">
                 <div
                   className="h-full transition-all duration-150"
                   style={{
@@ -396,23 +545,24 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                       hpPct > 30
                         ? 'linear-gradient(90deg, #16A34A 0%, #22C55E 65%, #86EFAC 100%)'
                         : 'linear-gradient(90deg, #991B1B 0%, #EF4444 100%)',
-                    boxShadow: hpPct > 30 ? '0 0 10px rgba(34,197,94,0.5)' : '0 0 10px rgba(239,68,68,0.65)',
+                    boxShadow: hpPct > 30 ? '0 0 8px rgba(34,197,94,0.45)' : '0 0 8px rgba(239,68,68,0.6)',
                   }}
                 />
               </div>
             </div>
 
             <div>
-              <div className="flex items-center justify-between text-[9px] sm:text-[10px] font-mono-num font-semibold text-slate-300 mb-0.5">
-                <span className="inline-flex items-center gap-1 text-[#38BDF8]">
-                  <Zap className="w-2.5 h-2.5" />
-                  STAM
+              <div className="flex items-center justify-between text-[8px] lg:text-[10px] font-mono-num font-semibold text-slate-300 leading-none mb-0.5">
+                <span className="inline-flex items-center gap-0.5 lg:gap-1 text-[#38BDF8]">
+                  <Zap className="w-2 h-2 lg:w-2.5 lg:h-2.5" />
+                  <span className="hidden lg:inline">STAM</span>
+                  <span className="lg:hidden">ST</span>
                 </span>
                 <span>
                   {snap.playerStamina}/{snap.playerMaxStamina}
                 </span>
               </div>
-              <div className="game-well h-1.5 w-full rounded-xs overflow-hidden">
+              <div className="game-well h-1 lg:h-1.5 w-full rounded-xs overflow-hidden">
                 <div
                   className="h-full transition-all duration-100"
                   style={{
@@ -426,22 +576,23 @@ export const GameHUD: React.FC<GameHUDProps> = ({
         </div>
 
         {/* TOP CENTER: Stage & Wave Crest */}
-        <div className="hidden md:flex flex-col items-center game-glass clip-game-sm min-w-[270px] max-w-[440px] flex-1 px-4 py-2 text-center">
-          <div className="flex items-center justify-center gap-2 max-w-full">
-            <span className="font-display text-xs sm:text-sm font-bold text-[#FFE07D] tracking-wider uppercase truncate">
-              Stage {snap.levelId} · {snap.levelName}
+        <div className="hidden md:flex flex-col items-center game-glass clip-game-sm min-w-0 max-w-[236px] lg:min-w-[270px] lg:max-w-[440px] flex-1 px-2.5 py-1 lg:px-4 lg:py-2 text-center">
+          <div className="flex items-center justify-center gap-1.5 lg:gap-2 max-w-full">
+            <span className="font-display text-[10px] lg:text-sm font-bold text-[#FFE07D] tracking-wider uppercase truncate leading-tight">
+              <span className="lg:hidden">S{snap.levelId} · {snap.levelName}</span>
+              <span className="hidden lg:inline">Stage {snap.levelId} · {snap.levelName}</span>
             </span>
             {snap.totalWaves > 1 && (
-              <span className="font-mono-num text-[10px] font-bold uppercase tracking-wider text-orange-200 bg-orange-500/20 border border-orange-400/50 px-1.5 py-0.5 rounded shrink-0">
+              <span className="font-mono-num text-[8px] lg:text-[10px] font-bold uppercase tracking-wider text-orange-200 bg-orange-500/20 border border-orange-400/50 px-1 lg:px-1.5 py-px lg:py-0.5 rounded shrink-0 leading-none">
                 W{snap.currentWave}/{snap.totalWaves}
               </span>
             )}
           </div>
-          <div className="text-[10px] text-slate-300 truncate max-w-full mt-0.5">
+          <div className="hidden lg:block landscape-hide-short text-[10px] text-slate-300 truncate max-w-full mt-0.5">
             {snap.waveLabel ?? snap.levelObjective}
           </div>
-          <div className="w-full flex items-center gap-2 mt-1.5">
-            <div className="game-well h-1.5 flex-1 rounded-full overflow-hidden">
+          <div className="w-full flex items-center gap-1.5 lg:gap-2 mt-1 lg:mt-1.5">
+            <div className="game-well h-1 lg:h-1.5 flex-1 rounded-full overflow-hidden">
               <div
                 className="h-full transition-all duration-300 rounded-full"
                 style={{
@@ -450,18 +601,18 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                 }}
               />
             </div>
-            <span className="font-mono-num text-[10px] font-bold text-[#FFE07D] shrink-0">
+            <span className="font-mono-num text-[8px] lg:text-[10px] font-bold text-[#FFE07D] shrink-0 leading-none">
               {foesDefeated}/{snap.totalEnemies}
             </span>
           </div>
         </div>
 
         {/* TOP RIGHT: Foes + Score + Gold + Chrome Pause */}
-        <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
-          <div className="game-glass clip-game-sm flex items-center gap-2 sm:gap-3 px-2.5 sm:px-3.5 py-2 text-[10px] sm:text-xs">
-            <div className="hidden sm:flex flex-col items-end min-w-[56px]">
-              <span className="text-[9px] uppercase tracking-wider text-slate-400">Foes</span>
-              <div className="game-well w-14 h-1.5 rounded-xs overflow-hidden mt-0.5">
+        <div className="pointer-events-auto flex items-center gap-1 lg:gap-2">
+          <div className="game-glass clip-game-sm flex items-center gap-1.5 lg:gap-3 px-2 lg:px-3.5 py-1 lg:py-2 text-[9px] lg:text-xs">
+            <div className="hidden sm:flex flex-col items-end min-w-[38px] lg:min-w-[56px]">
+              <span className="text-[7px] lg:text-[9px] uppercase tracking-wider text-slate-400 leading-none">Foes</span>
+              <div className="game-well w-9 lg:w-14 h-1 lg:h-1.5 rounded-xs overflow-hidden mt-0.5">
                 <div
                   className="h-full transition-all duration-150"
                   style={{
@@ -470,22 +621,22 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                   }}
                 />
               </div>
-              <span className="font-mono-num text-[9px] font-bold text-rose-300 mt-0.5">
+              <span className="font-mono-num text-[8px] lg:text-[9px] font-bold text-rose-300 leading-none mt-0.5">
                 {snap.enemiesRemaining}/{snap.totalEnemies}
               </span>
             </div>
-            <span className="hidden sm:inline h-7 w-px bg-white/15" />
+            <span className="hidden sm:inline h-5 lg:h-7 w-px bg-white/15" />
             <div className="flex flex-col items-end">
-              <span className="text-[9px] uppercase tracking-wider text-slate-400">Score</span>
-              <span className="font-mono-num font-bold text-white leading-tight">{snap.score}</span>
+              <span className="text-[7px] lg:text-[9px] uppercase tracking-wider text-slate-400 leading-none">Score</span>
+              <span className="font-mono-num text-[10px] lg:text-xs font-bold text-white leading-tight">{snap.score}</span>
             </div>
-            <span className="h-6 w-px bg-white/15" />
+            <span className="h-4 lg:h-6 w-px bg-white/15" />
             <div className="flex flex-col items-end">
-              <span className="text-[9px] uppercase tracking-wider text-slate-400 inline-flex items-center gap-0.5">
-                <Coins className="w-3 h-3 text-[#F5C451]" />
-                <span className="hidden sm:inline">Gold</span>
+              <span className="text-[7px] lg:text-[9px] uppercase tracking-wider text-slate-400 inline-flex items-center gap-0.5 leading-none">
+                <Coins className="w-2.5 h-2.5 lg:w-3 lg:h-3 text-[#F5C451]" />
+                <span className="hidden lg:inline">Gold</span>
               </span>
-              <span className="font-mono-num font-bold text-[#FFE07D] leading-tight">{snap.coins}</span>
+              <span className="font-mono-num text-[10px] lg:text-xs font-bold text-[#FFE07D] leading-tight">{snap.coins}</span>
             </div>
           </div>
 
@@ -493,20 +644,20 @@ export const GameHUD: React.FC<GameHUDProps> = ({
             type="button"
             onClick={onPause}
             aria-label="Pause game"
-            className="btn-steel h-10 w-10 sm:h-11 sm:w-11 rounded-full flex items-center justify-center cursor-pointer shrink-0"
+            className="btn-steel h-8 w-8 lg:h-11 lg:w-11 rounded-full flex items-center justify-center cursor-pointer shrink-0"
           >
-            <Pause className="w-4 h-4 text-[#FFE07D]" />
+            <Pause className="w-3.5 h-3.5 lg:w-4 lg:h-4 text-[#FFE07D]" />
           </button>
         </div>
       </div>
 
       {/* Mobile Compact Wave & Stage Label */}
       {snap.totalWaves > 1 && (
-        <div className="pointer-events-none md:hidden absolute top-[72px] left-2.5 game-glass px-2.5 py-0.5 rounded-md flex items-center gap-1.5 text-[10px] font-mono-num">
+        <div className="pointer-events-none md:hidden absolute top-[44px] left-1.5 game-glass px-2 py-0.5 rounded flex items-center gap-1 text-[9px] font-mono-num">
           <span className="text-[#FFE07D] font-bold">S{snap.levelId}</span>
           <span className="text-white/30">·</span>
           <span className="text-orange-300 font-bold uppercase tracking-wider">
-            Wave {snap.currentWave}/{snap.totalWaves}
+            W{snap.currentWave}/{snap.totalWaves}
           </span>
         </div>
       )}
@@ -514,10 +665,10 @@ export const GameHUD: React.FC<GameHUDProps> = ({
       {/* Elemental Boss Health Bar(s) */}
       {hasBoss && (
         <div
-          className={`pointer-events-none absolute top-[94px] md:top-[84px] left-1/2 -translate-x-1/2 grid gap-2 ${
+          className={`pointer-events-none absolute top-[46px] lg:top-[84px] left-1/2 -translate-x-1/2 grid gap-1 lg:gap-2 ${
             hasDualBoss
-              ? 'w-[94vw] max-w-4xl grid-cols-1 sm:grid-cols-2'
-              : 'w-[88vw] max-w-md grid-cols-1'
+              ? 'w-[86vw] max-w-[580px] lg:w-[94vw] lg:max-w-4xl grid-cols-1 sm:grid-cols-2'
+              : 'w-[56vw] max-w-[310px] lg:w-[88vw] lg:max-w-md grid-cols-1'
           }`}
         >
           {bosses.map((boss) => {
@@ -535,16 +686,16 @@ export const GameHUD: React.FC<GameHUDProps> = ({
             const isPoison = v === 'undead_king' || v === 'spider_king' || v === 'poison_hydra' || v === 'bone_emperor';
 
             const borderColor = isGoldGod
-              ? 'border-[#F5C451] shadow-[0_0_28px_rgba(245,196,81,0.4)]'
+              ? 'border-[#F5C451] shadow-[0_0_20px_rgba(245,196,81,0.35)]'
               : isCosmic
-                ? 'border-sky-400 shadow-[0_0_26px_rgba(56,189,248,0.35)]'
+                ? 'border-sky-400 shadow-[0_0_20px_rgba(56,189,248,0.3)]'
                 : isShadow
-                  ? 'border-fuchsia-400 shadow-[0_0_26px_rgba(192,132,252,0.35)]'
+                  ? 'border-fuchsia-400 shadow-[0_0_20px_rgba(192,132,252,0.3)]'
                   : isRobot
-                    ? 'border-cyan-400 shadow-[0_0_26px_rgba(34,211,238,0.35)]'
+                    ? 'border-cyan-400 shadow-[0_0_20px_rgba(34,211,238,0.3)]'
                     : isPoison
-                      ? 'border-emerald-400 shadow-[0_0_26px_rgba(52,211,153,0.32)]'
-                      : 'border-red-500/80 shadow-[0_0_26px_rgba(239,68,68,0.35)]';
+                      ? 'border-emerald-400 shadow-[0_0_20px_rgba(52,211,153,0.28)]'
+                      : 'border-red-500/80 shadow-[0_0_20px_rgba(239,68,68,0.3)]';
             const barGrad = boss.invulnerable
               ? 'linear-gradient(90deg, #D97706 0%, #FFE07D 100%)'
               : isGoldGod
@@ -568,36 +719,41 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                   : boss.phase === 2
                     ? 'Phase II · Enraged'
                     : 'Phase I';
+            const shortPhase = `P${boss.phase}`;
 
             return (
               <div
                 key={boss.id}
-                className={`clip-game-sm px-3.5 py-2.5 bg-[#0B101D]/92 backdrop-blur-md border ${borderColor}`}
+                className={`clip-game-sm px-2 py-1 lg:px-3.5 lg:py-2.5 bg-[#0B101D]/78 lg:bg-[#0B101D]/92 backdrop-blur-md border ${borderColor}`}
               >
-                <div className="flex items-center justify-between gap-2 mb-1">
-                  <span className="inline-flex items-center gap-1.5 font-display text-xs sm:text-sm font-bold text-[#FFE07D] uppercase tracking-wide truncate">
-                    <Crown className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 text-[#F5C451]" />
+                <div className="flex items-center justify-between gap-1.5 lg:gap-2 mb-0.5 lg:mb-1">
+                  <span className="inline-flex items-center gap-1 lg:gap-1.5 font-display text-[10px] lg:text-sm font-bold text-[#FFE07D] uppercase tracking-wide truncate leading-tight">
+                    <Crown className="w-3 h-3 lg:w-4 lg:h-4 shrink-0 text-[#F5C451]" />
                     <span className="truncate">{boss.name}</span>
                   </span>
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex items-center gap-1 lg:gap-1.5 shrink-0">
                     {(boss.invulnerable || boss.shieldActive) && (
                       <span
-                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-mono-num text-[9px] font-bold uppercase tracking-wider border ${
+                        className={`inline-flex items-center gap-0.5 px-1 py-px lg:px-1.5 lg:py-0.5 rounded font-mono-num text-[7px] lg:text-[9px] font-bold uppercase tracking-wider border ${
                           boss.invulnerable
                             ? 'bg-amber-500/25 border-amber-300 text-amber-200'
                             : 'bg-fuchsia-500/25 border-fuchsia-300 text-fuchsia-200'
                         }`}
                       >
-                        <Shield className="w-2.5 h-2.5" />
+                        <Shield className="w-2 h-2 lg:w-2.5 lg:h-2.5" />
                         {boss.invulnerable ? 'Immune' : 'Shield'}
                       </span>
                     )}
-                    <span className="font-mono-num text-[10px] font-bold tracking-wider uppercase text-rose-300 whitespace-nowrap">
-                      {phaseLabel}
+                    <span className="lg:hidden font-mono-num text-[9px] font-semibold text-slate-200 whitespace-nowrap leading-none">
+                      {boss.hp}/{boss.maxHp}
+                    </span>
+                    <span className="font-mono-num text-[8px] lg:text-[10px] font-bold tracking-wider uppercase text-rose-300 whitespace-nowrap leading-none">
+                      <span className="lg:hidden">{shortPhase}</span>
+                      <span className="hidden lg:inline">{phaseLabel}</span>
                     </span>
                   </div>
                 </div>
-                <div className="relative game-well w-full h-3 rounded-xs overflow-hidden">
+                <div className="relative game-well w-full h-1.5 lg:h-3 rounded-xs overflow-hidden">
                   <div
                     className="h-full transition-all duration-150"
                     style={{ width: `${pct}%`, background: barGrad }}
@@ -615,7 +771,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                     </>
                   )}
                 </div>
-                <div className="text-center font-mono-num text-[10px] font-semibold text-slate-200 mt-0.5">
+                <div className="hidden lg:block text-center font-mono-num text-[10px] font-semibold text-slate-200 mt-0.5">
                   {boss.hp} / {boss.maxHp}
                 </div>
               </div>
@@ -626,8 +782,8 @@ export const GameHUD: React.FC<GameHUDProps> = ({
 
       {/* Hit Streak Callout */}
       {snap.comboCount >= 2 && (
-        <div className="pointer-events-none absolute top-20 sm:top-24 right-3 sm:right-4 text-right">
-          <div className="font-display text-lg sm:text-2xl font-bold uppercase text-[#FFE07D] drop-shadow-[0_2px_10px_rgba(255,107,43,0.9)] tracking-wider">
+        <div className="pointer-events-none absolute top-12 lg:top-24 right-2.5 lg:right-4 text-right">
+          <div className="font-display text-sm lg:text-2xl font-bold uppercase text-[#FFE07D] drop-shadow-[0_2px_10px_rgba(255,107,43,0.9)] tracking-wider">
             {snap.comboCount}× Combo
           </div>
         </div>
@@ -636,14 +792,14 @@ export const GameHUD: React.FC<GameHUDProps> = ({
       {/* Transient Event Notice */}
       {snap.noticeText && (
         <div
-          className={`pointer-events-none absolute left-1/2 -translate-x-1/2 game-glass clip-game-sm px-4 py-1.5 text-[11px] sm:text-xs font-bold text-[#FFE07D] uppercase tracking-wider whitespace-nowrap max-w-[92vw] truncate ${
+          className={`pointer-events-none absolute left-1/2 -translate-x-1/2 clip-game-sm bg-[#0B101D]/70 lg:bg-[#0B101D]/86 backdrop-blur-md border border-[#F5C451]/35 px-2.5 py-0.5 lg:px-4 lg:py-1.5 text-[9px] lg:text-xs font-bold text-[#FFE07D] uppercase tracking-wide lg:tracking-wider whitespace-nowrap max-w-[78vw] lg:max-w-[92vw] truncate shadow-[0_4px_14px_rgba(0,0,0,0.45)] ${
             hasDualBoss
-              ? 'top-[244px] sm:top-[164px]'
+              ? 'top-[110px] sm:top-[78px] lg:top-[164px]'
               : hasBoss
-                ? 'top-[174px] md:top-[164px]'
+                ? 'top-[78px] lg:top-[164px]'
                 : snap.totalWaves > 1
-                  ? 'top-[102px] md:top-[88px]'
-                  : 'top-[90px] md:top-[88px]'
+                  ? 'top-[68px] md:top-[48px] lg:top-[88px]'
+                  : 'top-[48px] lg:top-[88px]'
           }`}
         >
           {snap.noticeText}
@@ -653,29 +809,29 @@ export const GameHUD: React.FC<GameHUDProps> = ({
       {/* Active Battle Energy Buff Readouts */}
       {(snap.diamondShieldTimer > 0 || snap.rainStormTimer > 0) && (
         <div
-          className={`pointer-events-none absolute left-1/2 -translate-x-1/2 flex items-center gap-2 ${
+          className={`pointer-events-none absolute left-1/2 -translate-x-1/2 flex items-center gap-1.5 lg:gap-2 ${
             snap.noticeText
               ? hasDualBoss
-                ? 'top-[278px] sm:top-[198px]'
+                ? 'top-[132px] sm:top-[100px] lg:top-[198px]'
                 : hasBoss
-                  ? 'top-[208px] md:top-[198px]'
-                  : 'top-[136px] md:top-[124px]'
+                  ? 'top-[100px] lg:top-[198px]'
+                  : 'top-[70px] lg:top-[124px]'
               : hasDualBoss
-                ? 'top-[244px] sm:top-[164px]'
+                ? 'top-[110px] sm:top-[78px] lg:top-[164px]'
                 : hasBoss
-                  ? 'top-[174px] md:top-[164px]'
-                  : 'top-[102px] md:top-[90px]'
+                  ? 'top-[78px] lg:top-[164px]'
+                  : 'top-[48px] lg:top-[90px]'
           }`}
         >
           {snap.diamondShieldTimer > 0 && (
-            <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-950/90 border border-sky-300/80 text-sky-100 text-[10px] sm:text-[11px] font-mono-num font-bold shadow-[0_0_16px_rgba(56,189,248,0.45)]">
-              <Gem className="w-3.5 h-3.5 text-cyan-300" />
+            <div className="flex items-center gap-1 lg:gap-1.5 px-2 py-0.5 lg:px-3 lg:py-1 rounded-full bg-sky-950/85 border border-sky-300/80 text-sky-100 text-[9px] lg:text-[11px] font-mono-num font-bold shadow-[0_0_12px_rgba(56,189,248,0.4)]">
+              <Gem className="w-3 h-3 lg:w-3.5 lg:h-3.5 text-cyan-300" />
               <span>Shield {snap.diamondShieldTimer.toFixed(1)}s</span>
             </div>
           )}
           {snap.rainStormTimer > 0 && (
-            <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-950/90 border border-cyan-300/80 text-cyan-100 text-[10px] sm:text-[11px] font-mono-num font-bold shadow-[0_0_16px_rgba(34,211,238,0.4)]">
-              <Droplets className="w-3.5 h-3.5 text-sky-300" />
+            <div className="flex items-center gap-1 lg:gap-1.5 px-2 py-0.5 lg:px-3 lg:py-1 rounded-full bg-indigo-950/85 border border-cyan-300/80 text-cyan-100 text-[9px] lg:text-[11px] font-mono-num font-bold shadow-[0_0_12px_rgba(34,211,238,0.38)]">
+              <Droplets className="w-3 h-3 lg:w-3.5 lg:h-3.5 text-sky-300" />
               <span>Rain {snap.rainStormTimer.toFixed(1)}s</span>
             </div>
           )}
@@ -708,17 +864,21 @@ export const GameHUD: React.FC<GameHUDProps> = ({
         </div>
       )}
 
-      {/* BOTTOM LEFT: Machined Gold Steering Wheel */}
+      {/* BOTTOM LEFT: Unified 4-Way Movement Wheel (Jump · Down · Back · Fwd) */}
       <div
-        className={`pointer-events-auto absolute bottom-20 left-3 items-center origin-bottom-left ${mobileControlsClass}`}
+        className={`pointer-events-auto absolute bottom-[88px] left-5 sm:bottom-[88px] sm:left-12 items-center origin-bottom-left ${mobileControlsClass}`}
         style={{ transform: `scale(${btnScale})` }}
       >
-        <SteeringWheel onMove={onMobileMove} />
+        <SteeringWheel
+          onMove={onMobileMove}
+          onJump={onMobileJump}
+          onDownChange={onMobileDown}
+        />
       </div>
 
-      {/* BOTTOM RIGHT: Spec, Shoot & Sculpted 3D Ember-Gold Jump Button */}
+      {/* BOTTOM RIGHT: Spec & Fire Buttons Aligned Symmetrically with the Raised Wheel */}
       <div
-        className={`pointer-events-auto absolute bottom-20 right-3 items-end gap-3 touch-none origin-bottom-right ${mobileControlsClass}`}
+        className={`pointer-events-auto absolute bottom-[112px] right-4 sm:bottom-[115px] sm:right-12 items-center gap-3 touch-none origin-bottom-right ${mobileControlsClass}`}
         style={{ transform: `scale(${btnScale})` }}
         onPointerDown={(e) => e.stopPropagation()}
         onPointerMove={(e) => e.stopPropagation()}
@@ -726,7 +886,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
         <button
           type="button"
           onClick={onCycleSpecial}
-          className="btn-steel h-12 w-12 rounded-full flex flex-col items-center justify-center text-[#38BDF8] active:translate-y-0.5 touch-none"
+          className="btn-steel h-13 w-13 rounded-full flex flex-col items-center justify-center text-[#38BDF8] active:translate-y-0.5 touch-none cursor-pointer"
           aria-label="Switch Special Arrow"
         >
           <Sparkles className="w-5 h-5" />
@@ -739,39 +899,11 @@ export const GameHUD: React.FC<GameHUDProps> = ({
             e.stopPropagation();
             onQuickShoot();
           }}
-          className="btn-arcane h-15 w-15 rounded-full flex flex-col items-center justify-center active:translate-y-1 touch-none"
+          className="btn-arcane h-[76px] w-[76px] sm:h-[84px] sm:w-[84px] rounded-full flex flex-col items-center justify-center active:translate-y-1 touch-none cursor-pointer"
           aria-label="Quick Shoot"
         >
-          <Crosshair className="w-6 h-6" />
-          <span className="text-[8px] font-extrabold uppercase tracking-wider mt-0.5">Fire</span>
-        </button>
-        <button
-          type="button"
-          onPointerDown={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            onMobileJump();
-          }}
-          className="group relative h-[84px] w-[84px] sm:h-[90px] sm:w-[90px] rounded-full flex flex-col items-center justify-center touch-none cursor-pointer transition-all duration-75 active:translate-y-[6px] select-none"
-          style={{
-            background:
-              'radial-gradient(circle at 35% 22%, #FFF5C0 0%, #F5B82E 32%, #EA580C 72%, #9A3412 100%)',
-            border: '3px solid #FFF2BE',
-            boxShadow:
-              '0 7px 0 #7C2D12, 0 11px 0 rgba(0,0,0,0.45), 0 16px 32px rgba(255,107,43,0.45), inset 0 4px 10px rgba(255,255,255,0.72), inset 0 -6px 12px rgba(124,45,18,0.55)',
-          }}
-          aria-label="Jump"
-        >
-          <span
-            className="pointer-events-none absolute top-1.5 left-1/2 -translate-x-1/2 w-[56%] h-[28%] rounded-full opacity-75"
-            style={{
-              background: 'linear-gradient(180deg, rgba(255,255,255,0.92) 0%, rgba(255,255,255,0) 100%)',
-            }}
-          />
-          <ArrowUp className="relative z-10 w-8 h-8 sm:w-9 sm:h-9 text-[#1A0B02] stroke-[3] transition-transform group-active:-translate-y-0.5" />
-          <span className="relative z-10 font-display text-[11px] font-bold uppercase tracking-[0.16em] text-[#1A0B02] leading-none">
-            Jump
-          </span>
+          <Crosshair className="w-7 h-7 sm:w-8 sm:h-8 stroke-[2.5]" />
+          <span className="font-display text-[10px] font-bold uppercase tracking-[0.14em] mt-0.5">Fire</span>
         </button>
       </div>
 
@@ -833,7 +965,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
             })}
           </div>
 
-          <div className="hidden sm:flex items-center gap-2 text-[10px] text-slate-400 whitespace-nowrap">
+          <div className="hidden lg:flex landscape-hide-short items-center gap-2 text-[10px] text-slate-400 whitespace-nowrap">
             <span>Hold LMB to draw</span>
             <span aria-hidden="true" className="text-[#F5C451]/60">·</span>
             <span>Move mouse to aim</span>
@@ -842,7 +974,9 @@ export const GameHUD: React.FC<GameHUDProps> = ({
             <span aria-hidden="true" className="text-[#F5C451]/60">·</span>
             <span>A/D move</span>
             <span aria-hidden="true" className="text-[#F5C451]/60">·</span>
-            <span>Space jump</span>
+            <span>Space/W jump</span>
+            <span aria-hidden="true" className="text-[#F5C451]/60">·</span>
+            <span>S/↓ duck</span>
             <span aria-hidden="true" className="text-[#F5C451]/60">·</span>
             <span>Q/E switch</span>
           </div>

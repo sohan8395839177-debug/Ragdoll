@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build Android APK & Play Store AAB
 
 on:
   push:
@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-apk:
+  build-android:
     runs-on: ubuntu-latest
 
     steps:
@@ -29,7 +29,7 @@ jobs:
           npm install --legacy-peer-deps --no-audit --no-fund
           npm run build
 
-      - name: Add Capacitor Android project
+      - name: Add and configure Capacitor Android project
         run: |
           npm install --no-save --legacy-peer-deps --no-audit --no-fund @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
           if [ ! -d "android" ]; then
@@ -39,22 +39,61 @@ jobs:
           import pathlib
           p = pathlib.Path("android/app/src/main/AndroidManifest.xml")
           text = p.read_text()
+          if "android.permission.INTERNET" not in text:
+              text = text.replace("<application", "<uses-permission android:name=\"android.permission.INTERNET\" />\n    <application", 1)
           needle = "android:name=\".MainActivity\""
           if "android:screenOrientation=" not in text and needle in text:
               text = text.replace(needle, needle + " android:screenOrientation=\"sensorLandscape\"", 1)
-              p.write_text(text)
+          if "android:exported=" not in text and needle in text:
+              text = text.replace(needle, needle + " android:exported=\"true\"", 1)
+          p.write_text(text)
           '
           npx cap sync android
 
-      - name: Build Debug APK
+      - name: Build Debug APK (for phone testing)
         working-directory: android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
 
-      - name: Upload APK artifact
+      - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ragdoll-archers-3d-apk
+          name: ragdoll-archers-3d-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      - name: Decode Release Keystore (if configured in GitHub Secrets)
+        id: keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > android/app/release.jks
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build Signed Play Store AAB (when keystore secrets are set)
+        if: steps.keystore.outputs.signed == 'true'
+        working-directory: android
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          ./gradlew bundleRelease \
+            -Pandroid.injected.signing.store.file="$(pwd)/app/release.jks" \
+            -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
+            -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+            -Pandroid.injected.signing.key.password="$KEY_PASSWORD" \
+            --no-daemon
+
+      - name: Upload Signed Play Store AAB artifact
+        if: steps.keystore.outputs.signed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ragdoll-archers-3d-playstore-aab
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: warn

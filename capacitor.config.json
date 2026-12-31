@@ -2,9 +2,22 @@
   "appId": "com.ragdollarchers.epicbattle",
   "appName": "Ragdoll Archers 3D",
   "webDir": "dist",
+  "backgroundColor": "#090D16",
+  "server": {
+    "androidScheme": "https"
+  },
   "android": {
     "allowMixedContent": false,
     "captureInput": true,
-    "webContentsDebuggingEnabled": false
+    "webContentsDebuggingEnabled": false,
+    "backgroundColor": "#090D16"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 900,
+      "backgroundColor": "#090D16",
+      "showSpinner": false,
+      "androidScaleType": "CENTER_CROP"
+    }
   }
 }

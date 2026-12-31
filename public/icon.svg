@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="45%" r="65%">
+      <stop offset="0%" stop-color="#172544" />
+      <stop offset="65%" stop-color="#090D16" />
+      <stop offset="100%" stop-color="#04070D" />
+    </radialGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFF2BE" />
+      <stop offset="50%" stop-color="#F5A623" />
+      <stop offset="100%" stop-color="#C95B0C" />
+    </linearGradient>
+    <linearGradient id="cyan" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#2563EB" />
+      <stop offset="55%" stop-color="#38BDF8" />
+      <stop offset="100%" stop-color="#E0F2FE" />
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="26" fill="url(#bg)" />
+  <circle cx="64" cy="64" r="46" fill="none" stroke="#FF6B2B" stroke-opacity="0.28" stroke-width="2" />
+  <g transform="rotate(-45 64 64)">
+    <path d="M40 20 C84 30, 84 98, 40 108" fill="none" stroke="url(#gold)" stroke-width="8" stroke-linecap="round" />
+    <line x1="40" y1="22" x2="40" y2="106" stroke="#F8FAFC" stroke-width="2.5" stroke-opacity="0.88" />
+    <line x1="18" y1="64" x2="102" y2="64" stroke="url(#cyan)" stroke-width="5.5" stroke-linecap="round" />
+    <polygon points="114,64 90,52 95,64 90,76" fill="url(#cyan)" />
+    <polygon points="16,64 28,56 24,64 28,72" fill="url(#gold)" />
+  </g>
+</svg>

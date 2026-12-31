@@ -16,6 +16,7 @@ import {
 import { GameHUD } from './components/GameHUD';
 import { OverlayMenus } from './components/OverlayMenus';
 import { AdConsentPrompt, AdOverlay } from './components/AdOverlay';
+import { OfflineIndicator } from './components/PWAControls';
 import {
   adManager,
   AdRequest,
@@ -56,6 +57,24 @@ export default function App() {
     const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
     document.addEventListener('fullscreenchange', onFsChange);
 
+    // Keep a single history sentinel so Android Back button pauses / navigates cleanly
+    try {
+      window.history.pushState({ ragdollApp: true }, '');
+    } catch {
+      // ignore in restricted iframes
+    }
+    const onPopState = () => {
+      const handled = engineRef.current?.handleBackAction() ?? false;
+      if (handled) {
+        try {
+          window.history.pushState({ ragdollApp: true }, '');
+        } catch {
+          // ignore
+        }
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+
     // Smooth cinematic boot screen fade once 3D world is mounted
     const fadeTimer = window.setTimeout(() => setLoaderFading(true), 550);
     const hideTimer = window.setTimeout(() => setShowLoader(false), 1080);
@@ -72,6 +91,7 @@ export default function App() {
       window.clearTimeout(fadeTimer);
       window.clearTimeout(hideTimer);
       document.removeEventListener('fullscreenchange', onFsChange);
+      window.removeEventListener('popstate', onPopState);
       document.documentElement.style.fontSize = '';
       engine.dispose();
       engineRef.current = null;
@@ -222,6 +242,7 @@ export default function App() {
   const handleBuyArrowsWithSkulls = (t: ArrowType) => engineRef.current?.buyArrowWithSkulls(t);
   const handleSelectSkin = (s: PlayerSkinId) => engineRef.current?.selectSkin(s);
   const handleMobileMove = (dir: number) => engineRef.current?.setMobileMove(dir);
+  const handleMobileDown = (active: boolean) => engineRef.current?.setMobileDown(active);
   const handleMobileJump = () => engineRef.current?.triggerMobileJump();
   const handleQuickShoot = () => engineRef.current?.triggerQuickShoot();
   const handleCycleSpecial = () => engineRef.current?.cycleSpecialArrow();
@@ -251,6 +272,7 @@ export default function App() {
           onSelectArrow={handleSelectArrow}
           onPause={() => handleSetPhase(GamePhase.PAUSED)}
           onMobileMove={handleMobileMove}
+          onMobileDown={handleMobileDown}
           onMobileJump={handleMobileJump}
           onQuickShoot={handleQuickShoot}
           onCycleSpecial={handleCycleSpecial}
@@ -301,6 +323,7 @@ export default function App() {
         />
       )}
 
+      <OfflineIndicator />
       <AdOverlay request={activeAd} onDismiss={() => setActiveAd(null)} />
       <AdConsentPrompt
         visible={Boolean(snap && snap.phase !== GamePhase.PLAYING && adManager.shouldShowConsentPrompt())}

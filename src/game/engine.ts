@@ -356,6 +356,7 @@ export class RagdollArchersEngine {
   // Input state
   private keys: Record<string, boolean> = {};
   private mobileMove = 0;
+  private mobileDown = false;
   private mobileJumpBuffer = 0;
   private pointerWorld = new THREE.Vector3(6, 2, 0);
   private raycaster = new THREE.Raycaster();
@@ -499,6 +500,8 @@ export class RagdollArchersEngine {
     window.addEventListener('keydown', this.handleKeyDown);
     window.addEventListener('keyup', this.handleKeyUp);
     window.addEventListener('blur', this.handleWindowBlur);
+    document.addEventListener('visibilitychange', this.handleVisibilityChange);
+    window.addEventListener('pagehide', this.handlePageHide);
 
     const canvas = this.renderer.domElement;
     canvas.addEventListener('pointerdown', this.handlePointerDown);
@@ -513,6 +516,7 @@ export class RagdollArchersEngine {
   private handleWindowBlur = () => {
     this.keys = {};
     this.mobileMove = 0;
+    this.mobileDown = false;
     this.mobileJumpBuffer = 0;
     this.activePointerId = null;
     if (this.player) {
@@ -520,6 +524,46 @@ export class RagdollArchersEngine {
       this.player.drawCharge = 0;
     }
   };
+
+  private handleVisibilityChange = () => {
+    if (document.hidden) {
+      this.handleWindowBlur();
+      this.sound.setBackgroundPaused(true);
+      if (this.phase === GamePhase.PLAYING) {
+        this.setPhase(GamePhase.PAUSED);
+      }
+    } else {
+      this.sound.setBackgroundPaused(false);
+    }
+  };
+
+  private handlePageHide = () => {
+    this.handleWindowBlur();
+    this.sound.setBackgroundPaused(true);
+    this.persistSave();
+  };
+
+  public handleBackAction(): boolean {
+    if (this.phase === GamePhase.PLAYING) {
+      this.setPhase(GamePhase.PAUSED);
+      return true;
+    }
+    if (this.phase === GamePhase.PAUSED) {
+      this.setPhase(GamePhase.PLAYING);
+      return true;
+    }
+    if (
+      this.phase === GamePhase.LEVEL_SELECT ||
+      this.phase === GamePhase.ARMORY ||
+      this.phase === GamePhase.UPGRADES ||
+      this.phase === GamePhase.DAILY_REWARDS ||
+      this.phase === GamePhase.SETTINGS
+    ) {
+      this.setPhase(GamePhase.MENU);
+      return true;
+    }
+    return false;
+  }
 
   private handleContextMenu = (e: MouseEvent) => e.preventDefault();
   private handleContextLost = (e: Event) => {
@@ -692,6 +736,7 @@ export class RagdollArchersEngine {
     if (paused) {
       this.activePointerId = null;
       this.mobileMove = 0;
+      this.mobileDown = false;
       this.mobileJumpBuffer = 0;
       if (this.player) {
         this.player.isDrawing = false;
@@ -758,6 +803,7 @@ export class RagdollArchersEngine {
     if (phase !== GamePhase.PLAYING) {
       this.activePointerId = null;
       this.mobileMove = 0;
+      this.mobileDown = false;
       this.mobileJumpBuffer = 0;
       if (this.player) {
         this.player.isDrawing = false;
@@ -964,10 +1010,28 @@ export class RagdollArchersEngine {
     if (target) {
       const tc = target.body.getCenterPosition();
       const bow = this.player.body.getBowOrigin();
-      const dist = Math.abs(tc.x - bow.x);
-      this.pointerWorld.set(tc.x, tc.y + dist * 0.14 + 0.4, 0);
-      this.player.aimAngle = Math.atan2(this.pointerWorld.y - bow.y, this.pointerWorld.x - bow.x);
+      const dx = tc.x - bow.x;
+      const dy = tc.y + 0.25 - bow.y;
+      const speed = this.player.shootingPower * 0.92 * ARROW_SPECS[this.player.selectedArrow].speedMultiplier;
+      const g = Math.abs(GRAVITY * ARROW_SPECS[this.player.selectedArrow].gravityMultiplier);
+      const absX = Math.max(0.5, Math.abs(dx));
+      const v2 = speed * speed;
+      const disc = v2 * v2 - g * (g * absX * absX + 2 * dy * v2);
+      const elev = disc >= 0 ? Math.atan((v2 - Math.sqrt(disc)) / (g * absX)) : 0.65;
+      const ang = dx >= 0 ? elev : Math.PI - elev;
+      this.pointerWorld.set(tc.x, tc.y + Math.abs(dx) * 0.14 + 0.3, 0);
+      this.player.aimAngle = ang;
     }
+    this.player.body.aimAngle = this.player.aimAngle;
+    this.player.body.facing = Math.cos(this.player.aimAngle) >= 0 ? 1 : -1;
+    // Snap bow hand toward target aim immediately so quick-fire visibly shoots from the aimed bow
+    const sh = this.player.body.nodes[1];
+    const lh = this.player.body.nodes[5];
+    const reach = 0.72 * this.player.body.scale;
+    lh.x = sh.x + Math.cos(this.player.aimAngle) * reach;
+    lh.y = sh.y + 0.08 * this.player.body.scale + Math.sin(this.player.aimAngle) * reach;
+    lh.px = lh.x;
+    lh.py = lh.y;
     this.player.isDrawing = true;
     this.player.drawCharge = Math.max(this.player.drawCharge, 0.85);
     this.firePlayerArrow();
@@ -985,8 +1049,13 @@ export class RagdollArchersEngine {
     this.mobileMove = Math.max(-1, Math.min(1, dir));
   }
 
+  public setMobileDown(active: boolean): void {
+    this.mobileDown = active;
+  }
+
   public triggerMobileJump(): void {
     this.sound.unlock();
+    this.mobileDown = false;
     this.mobileJumpBuffer = 0.24;
   }
 
@@ -1212,8 +1281,9 @@ export class RagdollArchersEngine {
     this.activePointerId = null;
     this.keys = {};
     this.mobileMove = 0;
+    this.mobileDown = false;
     this.mobileJumpBuffer = 0;
-    this.spawnGraceTimer = targetPhase === GamePhase.PLAYING ? 1.2 : 0;
+    this.spawnGraceTimer = targetPhase === GamePhase.PLAYING ? 0.55 : 0;
 
     // Spawn Wave 1 (multi-wave levels) or classic level.enemies (Levels 1-10)
     this.currentWaveIndex = 0;
@@ -1605,10 +1675,11 @@ export class RagdollArchersEngine {
       this.saveData.ammo[type] = left - 1;
     }
 
-    const origin = this.player.body.getBowOrigin();
     const minSpeed = this.player.shootingPower * 0.42;
     const speed = (minSpeed + (this.player.shootingPower - minSpeed) * charge) * spec.speedMultiplier;
     const baseAngle = this.player.aimAngle;
+    this.player.body.aimAngle = baseAngle;
+    this.player.body.facing = Math.cos(baseAngle) >= 0 ? 1 : -1;
 
     const dmg = this.player.baseDamage * spec.damageMultiplier * (0.55 + 0.55 * charge);
     const kb = 16 * spec.knockbackMultiplier * (0.55 + 0.6 * charge);
@@ -1623,8 +1694,9 @@ export class RagdollArchersEngine {
     for (let k = 0; k < angles.length; k++) {
       const ang = angles[k];
       const lateral = (k - (shotCount - 1) / 2) * 0.14;
-      const ox = origin.x + Math.cos(ang) * 0.62 - Math.sin(ang) * lateral;
-      const oy = origin.y + Math.sin(ang) * 0.62 + Math.cos(ang) * lateral;
+      const tip = this.player.body.getBowTipOrigin(ang);
+      const ox = tip.x - Math.sin(ang) * lateral;
+      const oy = tip.y + Math.cos(ang) * lateral;
       const speedJitter = shotCount > 1 ? 1 + (k % 2 === 0 ? 0.015 : -0.015) : 1;
       this.spawnProjectile(
         ox,
@@ -1639,7 +1711,10 @@ export class RagdollArchersEngine {
       this.arrowsFired++;
     }
 
-    // Small physical bow recoil on hero's torso
+    // Crisp bowstring release recoil & muzzle spark burst right at the bow tip
+    const releaseTip = this.player.body.getBowTipOrigin(baseAngle);
+    this.particles.spawnBurst(releaseTip.x, releaseTip.y, 0.08, spec.trailColor, shotCount > 1 ? 8 : 5, 4.8, 0.09, -2, 0.22);
+    this.player.body.bowRecoil = 1.0;
     this.player.body.applyImpulse(1, -Math.cos(baseAngle) * 4, -Math.sin(baseAngle) * 2, 0, 0.25);
     this.sound.playBowShoot(charge);
 
@@ -2301,7 +2376,7 @@ export class RagdollArchersEngine {
       return;
     }
 
-    const origin = this.player.body.getBowOrigin();
+    const origin = this.player.body.getBowTipOrigin(this.player.aimAngle);
     const { vx, vy } = this.player.getLaunchVelocity();
     const pos = this.trajectoryLine.geometry.getAttribute('position') as THREE.BufferAttribute;
 
@@ -2984,8 +3059,11 @@ export class RagdollArchersEngine {
         const jumpReq = Boolean(
           this.keys['Space'] || this.keys['KeyW'] || this.keys['ArrowUp'] || this.mobileJumpBuffer > 0
         );
+        const downReq = Boolean(
+          this.keys['KeyS'] || this.keys['ArrowDown'] || this.mobileDown
+        );
 
-        const jumped = this.player.update(simDt, this.activePlatforms, moveDir, jumpReq);
+        const jumped = this.player.update(simDt, this.activePlatforms, moveDir, jumpReq, downReq);
         if (jumped) {
           this.mobileJumpBuffer = 0;
           this.sound.playJump();
@@ -3134,6 +3212,8 @@ export class RagdollArchersEngine {
       }
       for (const s of res.shots) {
         this.spawnProjectile(s.x, s.y, s.vx, s.vy, 'enemy', s.arrowType, s.damage, s.isBoss ? 18 : 13);
+        const sSpec = ARROW_SPECS[s.arrowType];
+        this.particles.spawnBurst(s.x, s.y, 0.08, sSpec.trailColor, s.isBoss ? 6 : 4, 4.0, 0.08, -2, 0.2);
         this.sound.playBowShoot(0.75);
       }
     }
@@ -3579,6 +3659,8 @@ export class RagdollArchersEngine {
     window.removeEventListener('keydown', this.handleKeyDown);
     window.removeEventListener('keyup', this.handleKeyUp);
     window.removeEventListener('blur', this.handleWindowBlur);
+    document.removeEventListener('visibilitychange', this.handleVisibilityChange);
+    window.removeEventListener('pagehide', this.handlePageHide);
     window.removeEventListener('pointermove', this.handlePointerMove);
     window.removeEventListener('pointerup', this.handlePointerUp);
     window.removeEventListener('pointercancel', this.handlePointerUp);

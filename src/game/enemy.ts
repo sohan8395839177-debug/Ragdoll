@@ -192,9 +192,59 @@ export interface EnemyShotEvent {
 }
 
 /**
- * Solves low-arc ballistic launch angle to hit target (tx, ty) from (sx, sy) with launch speed v.
+ * Returns true if a ballistic trajectory intersects any obstacle platform before reaching target X.
  */
-function solveBallisticAngle(sx: number, sy: number, tx: number, ty: number, speed: number): number {
+function isTrajectoryBlocked(
+  sx: number,
+  sy: number,
+  speed: number,
+  angle: number,
+  tx: number,
+  platforms: PlatformDef[],
+  ignorePlatformIndex: number
+): boolean {
+  const vx = Math.cos(angle) * speed;
+  const vy = Math.sin(angle) * speed;
+  if (Math.abs(vx) < 0.4) return false;
+  const flightT = Math.abs(tx - sx) / Math.abs(vx);
+  if (flightT <= 0.12) return false;
+  const g = GRAVITY;
+  const steps = Math.max(12, Math.min(36, Math.ceil(flightT / 0.045)));
+  const maxT = flightT * 0.94;
+  for (let i = 1; i <= steps; i++) {
+    const t = (i / steps) * maxT;
+    const x = sx + vx * t;
+    const y = sy + vy * t + 0.5 * g * t * t;
+    for (let j = 0; j < platforms.length; j++) {
+      if (j === ignorePlatformIndex) continue;
+      const p = platforms[j];
+      // Skip the platform the target is likely standing right on once we're close to target X
+      const halfW = p.width * 0.5 + 0.18;
+      const topY = p.y + p.height * 0.5 + 0.24;
+      const botY = p.y - p.height * 0.5 - 0.15;
+      const targetOnThis = Math.abs(tx - p.x) <= p.width * 0.5 + 0.6;
+      if (targetOnThis && Math.abs(x - tx) < 1.2) continue;
+      if (x >= p.x - halfW && x <= p.x + halfW && y <= topY && y >= botY) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Solves ballistic launch angle to hit (tx, ty) from (sx, sy) with launch speed v.
+ * Automatically picks the high arc or a lofted clearance arc if intermediate platforms block the low shot.
+ */
+function solveBallisticAngle(
+  sx: number,
+  sy: number,
+  tx: number,
+  ty: number,
+  speed: number,
+  platforms?: PlatformDef[],
+  ignorePlatformIndex = -1
+): number {
   const dx = tx - sx;
   const dy = ty - sy;
   const g = Math.abs(GRAVITY);
@@ -202,16 +252,46 @@ function solveBallisticAngle(sx: number, sy: number, tx: number, ty: number, spe
   const v2 = speed * speed;
   const v4 = v2 * v2;
   const disc = v4 - g * (g * absX * absX + 2 * dy * v2);
+  const toWorld = (elev: number) => (dx >= 0 ? elev : Math.PI - elev);
 
-  let elev: number;
   if (disc < 0) {
-    // Target out of flat range: shoot at optimal 42° loft
-    elev = 0.73;
-  } else {
-    const tanTheta = (v2 - Math.sqrt(disc)) / (g * absX);
-    elev = Math.atan(tanTheta);
+    // Target out of flat range: pick optimal loft or slightly higher arc if blocked
+    const baseLoft = 0.73;
+    if (platforms && isTrajectoryBlocked(sx, sy, speed, toWorld(baseLoft), tx, platforms, ignorePlatformIndex)) {
+      for (const alt of [0.88, 1.02, 1.15]) {
+        const ang = toWorld(alt);
+        if (!isTrajectoryBlocked(sx, sy, speed, ang, tx, platforms, ignorePlatformIndex)) {
+          return ang;
+        }
+      }
+    }
+    return toWorld(baseLoft);
   }
-  return dx >= 0 ? elev : Math.PI - elev;
+
+  const sqrtDisc = Math.sqrt(disc);
+  const lowElev = Math.atan((v2 - sqrtDisc) / (g * absX));
+  const highElev = Math.min(1.28, Math.atan((v2 + sqrtDisc) / (g * absX)));
+  const lowAngle = toWorld(lowElev);
+
+  if (!platforms || !isTrajectoryBlocked(sx, sy, speed, lowAngle, tx, platforms, ignorePlatformIndex)) {
+    return lowAngle;
+  }
+
+  // Low flat shot hits a platform in between: try the exact high arc first
+  const highAngle = toWorld(highElev);
+  if (!isTrajectoryBlocked(sx, sy, speed, highAngle, tx, platforms, ignorePlatformIndex)) {
+    return highAngle;
+  }
+
+  // Fallback lofted clearance sweep so archers never repeatedly shoot into walls/ledges
+  for (const alt of [Math.max(lowElev + 0.18, 0.58), 0.75, 0.92, 1.08, 1.22]) {
+    if (alt >= 1.32) continue;
+    const ang = toWorld(alt);
+    if (!isTrajectoryBlocked(sx, sy, speed, ang, tx, platforms, ignorePlatformIndex)) {
+      return ang;
+    }
+  }
+  return highAngle;
 }
 
 let nextEnemyId = 1;
@@ -301,7 +381,7 @@ export class EnemyAI {
     this.multiShot = def.multiShot ?? 1;
     this.hp = def.hpOverride ?? this.stats.hp;
     this.maxHp = def.hpOverride ?? this.stats.hp;
-    this.fireTimer = (1.1 + Math.random() * 1.3 + (def.delay ?? 0)) / Math.max(1, this.aggression * 0.9);
+    this.fireTimer = (0.45 + Math.random() * 0.65 + (def.delay ?? 0)) / Math.max(1, this.aggression * 0.9);
 
     // Unique boss entrance drop for finale & god/cosmic/dragon-god bosses
     const isGrandEntrance =
@@ -633,10 +713,23 @@ export class EnemyAI {
         this.body.moveInput = this.strafeDir * (this.isDrawing ? 0.35 : 0.85);
       }
 
-      // Predictive ballistic aim calculation (leads player movement on aggressive stages)
+      // Predictive ballistic aim calculation from bow height, automatically clearing intermediate platforms
+      const bowAnchor = this.body.getBowOrigin();
       const leadTime = this.aggression > 1.2 ? Math.min(0.45, Math.abs(dx) / Math.max(18, this.stats.arrowSpeed)) * 0.55 : 0;
       const aimX = playerPos.x + Math.max(-3.5, Math.min(3.5, playerVx * leadTime));
-      const baseAngle = solveBallisticAngle(me.x, me.y + 0.35, aimX, playerPos.y + 0.25, this.stats.arrowSpeed);
+      const rangeDist = Math.abs(aimX - bowAnchor.x);
+      const heightDiff = playerPos.y + 0.25 - bowAnchor.y;
+      const minReachSpeed = Math.sqrt(Math.max(0, Math.abs(GRAVITY) * (rangeDist * 1.06 + Math.max(0, heightDiff))));
+      const effectiveSpeed = Math.min(35, Math.max(this.stats.arrowSpeed, minReachSpeed));
+      const baseAngle = solveBallisticAngle(
+        bowAnchor.x,
+        bowAnchor.y,
+        aimX,
+        playerPos.y + 0.25,
+        effectiveSpeed,
+        platforms,
+        this.homePlatformIndex
+      );
       this.body.aimAngle = baseAngle;
 
       // Attack cycle with visible bow draw telegraphing
@@ -713,8 +806,9 @@ export class EnemyAI {
             this.isDrawing = false;
             this.body.drawCharge = 0;
             this.fireTimer = this.stats.fireInterval * (0.8 + Math.random() * 0.35);
+            this.body.bowRecoil = 1.0;
+            this.body.applyImpulse(1, -Math.cos(baseAngle) * 3.5, -Math.sin(baseAngle) * 1.5, 0, 0.22);
 
-            const bow = this.body.getBowOrigin();
             if (this.type === EnemyType.BOSS) {
               this.bossAttackPattern = (this.bossAttackPattern + 1) % 3;
               const dmgBonus = this.bossPhase >= 4 ? 1.42 : this.bossPhase === 3 ? 1.32 : this.bossPhase === 2 ? 1.16 : 1.0;
@@ -872,11 +966,12 @@ export class EnemyAI {
                         : ArrowType.FIRE;
                 }
 
+                const tip = this.body.getBowTipOrigin(ang);
                 shots.push({
-                  x: bow.x,
-                  y: bow.y,
-                  vx: Math.cos(ang) * (this.stats.arrowSpeed + spdBonus),
-                  vy: Math.sin(ang) * (this.stats.arrowSpeed + spdBonus),
+                  x: tip.x,
+                  y: tip.y,
+                  vx: Math.cos(ang) * (effectiveSpeed + spdBonus),
+                  vy: Math.sin(ang) * (effectiveSpeed + spdBonus),
                   damage: Math.round(this.stats.damage * dmgBonus),
                   arrowType,
                   isBoss: true,
@@ -888,11 +983,12 @@ export class EnemyAI {
               for (let k = 0; k < count; k++) {
                 const spreadOff = count > 1 ? (k - (count - 1) / 2) * 0.085 : 0;
                 const ang = baseAngle + spreadOff + (Math.random() - 0.5) * this.stats.accuracySpread;
+                const tip = this.body.getBowTipOrigin(ang);
                 shots.push({
-                  x: bow.x,
-                  y: bow.y,
-                  vx: Math.cos(ang) * this.stats.arrowSpeed,
-                  vy: Math.sin(ang) * this.stats.arrowSpeed,
+                  x: tip.x,
+                  y: tip.y,
+                  vx: Math.cos(ang) * effectiveSpeed,
+                  vy: Math.sin(ang) * effectiveSpeed,
                   damage: count > 1 ? Math.round(this.stats.damage * 0.85) : this.stats.damage,
                   arrowType: aType,
                   isBoss: false,

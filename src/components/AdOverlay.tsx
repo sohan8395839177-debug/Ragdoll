@@ -127,7 +127,7 @@ export const AdOverlay: React.FC<AdOverlayProps> = ({ request, onDismiss }) => {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center p-4 sm:p-6 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center p-2.5 sm:p-4 lg:p-6 overflow-y-auto backdrop-blur-md"
       style={{
         background:
           'radial-gradient(circle at 50% 35%, rgba(20,34,62,0.96) 0%, rgba(5,9,18,0.98) 72%)',
@@ -136,205 +136,209 @@ export const AdOverlay: React.FC<AdOverlayProps> = ({ request, onDismiss }) => {
       aria-modal="true"
       aria-label={request.isTestPlaceholder ? 'Ad placeholder (Test Mode)' : 'Advertisement'}
     >
-      {/* Top Disclosure Bar */}
-      <div className="w-full max-w-xl flex items-center justify-between mb-3 px-1">
-        <div className="inline-flex items-center gap-2">
-          <span className="px-2 py-0.5 rounded bg-[#F5C451] text-[#1F0F03] font-mono-num text-[10px] font-extrabold uppercase tracking-wider">
-            Ad
-          </span>
-          <span className="text-xs font-semibold text-slate-300 tracking-wide">
-            {request.isTestPlaceholder ? 'Ad placeholder (Test Mode)' : 'Google AdSense'}
-          </span>
-        </div>
+      <div className="w-full max-w-2xl flex flex-col max-h-[calc(100dvh-1rem)] my-auto">
+        {/* Top Disclosure Bar */}
+        <div className="w-full flex items-center justify-between mb-1.5 sm:mb-2.5 px-1 shrink-0">
+          <div className="inline-flex items-center gap-2">
+            <span className="px-2 py-0.5 rounded bg-[#F5C451] text-[#1F0F03] font-mono-num text-[10px] font-extrabold uppercase tracking-wider">
+              Ad
+            </span>
+            <span className="text-[11px] sm:text-xs font-semibold text-slate-300 tracking-wide">
+              {request.isTestPlaceholder ? 'Ad placeholder (Test Mode)' : 'Google AdSense'}
+            </span>
+          </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setAdMuted((m) => !m)}
-            className="w-8 h-8 rounded-lg bg-white/10 border border-white/15 flex items-center justify-center text-slate-200 hover:bg-white/15 cursor-pointer"
-            aria-label={adMuted ? 'Unmute ad' : 'Mute ad'}
-          >
-            {adMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4 text-[#38BDF8]" />}
-          </button>
-
-          {(canProceed || isRewarded) && (
+          <div className="flex items-center gap-1.5 sm:gap-2">
             <button
               type="button"
-              onClick={() => handleFinish(canProceed && !isRewarded ? true : canProceed)}
-              className="w-8 h-8 rounded-lg bg-white/10 border border-white/15 flex items-center justify-center text-slate-200 hover:text-white hover:bg-white/20 cursor-pointer"
-              aria-label="Close ad"
-              title="Close"
+              onClick={() => setAdMuted((m) => !m)}
+              className="w-8 h-8 rounded-lg bg-white/10 border border-white/15 flex items-center justify-center text-slate-200 hover:bg-white/15 cursor-pointer"
+              aria-label={adMuted ? 'Unmute ad' : 'Mute ad'}
             >
-              <X className="w-4 h-4" />
+              {adMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4 text-[#38BDF8]" />}
             </button>
-          )}
-        </div>
-      </div>
 
-      {/* Main Ad Stage Card */}
-      <div className="game-panel clip-game-md w-full max-w-xl overflow-hidden border border-[#F5C451]/45 shadow-[0_24px_80px_rgba(0,0,0,0.85)]">
-        {showLiveSlot ? (
-          <div className="p-5 min-h-[260px] flex flex-col items-center justify-center bg-[#0B1120]">
-            <ins
-              className="adsbygoogle"
-              style={{ display: 'block', width: '100%', minHeight: '250px' }}
-              data-ad-client={AD_CONFIG.clientId}
-              data-ad-slot={request.adSlot}
-              data-ad-format="auto"
-              data-full-width-responsive="true"
-            />
-          </div>
-        ) : (
-          <div
-            className="relative px-6 py-10 sm:py-12 text-center overflow-hidden"
-            style={{
-              background: `radial-gradient(circle at 50% 35%, ${card.glow} 0%, rgba(11,17,32,0.96) 68%)`,
-            }}
-          >
-            <div
-              className="pointer-events-none absolute -top-16 left-1/2 -translate-x-1/2 w-64 h-64 rounded-full blur-3xl opacity-45"
-              style={{ backgroundColor: card.accent }}
-            />
-
-            <div className="relative inline-flex items-center justify-center w-20 h-20 rounded-2xl bg-black/50 border border-white/25 shadow-[0_12px_32px_rgba(0,0,0,0.6)] mb-5">
-              {isRewarded ? (
-                request.placement === 'revive' ? (
-                  <Heart className="w-10 h-10 text-rose-400 fill-rose-400/30" />
-                ) : request.placement === 'double_victory' ? (
-                  <Coins className="w-10 h-10 text-[#FFE07D]" />
-                ) : (
-                  <Gift className="w-10 h-10 text-[#F5C451]" />
-                )
-              ) : (
-                <CardIcon className="w-10 h-10" style={{ color: card.accent }} />
-              )}
-            </div>
-
-            <div
-              className="relative text-[10px] font-mono-num font-bold uppercase tracking-[0.26em] mb-1.5"
-              style={{ color: card.accent }}
-            >
-              {isRewarded ? 'Rewarded Ad · Test Mode' : card.eyebrow}
-            </div>
-
-            <h3 className="relative font-display text-2xl sm:text-4xl font-bold uppercase text-white leading-tight drop-shadow">
-              {isRewarded ? request.label : card.title}
-            </h3>
-
-            <p className="relative text-xs sm:text-sm text-slate-300 mt-2.5 max-w-md mx-auto leading-relaxed">
-              {isRewarded
-                ? `Short preview break to unlock: ${request.rewardSummary ?? 'Bonus Reward'}.`
-                : card.desc}
-            </p>
-
-            {isRewarded && request.rewardSummary && (
-              <div className="relative mt-5 inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/20 border border-[#F5C451]/70 text-[#FFE07D] font-mono-num text-xs font-bold">
-                <Gift className="w-3.5 h-3.5" />
-                <span>Reward: {request.rewardSummary}</span>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Progress Bar */}
-        <div className="h-1.5 w-full bg-black/80 overflow-hidden">
-          <div
-            className="h-full transition-all duration-100 ease-linear"
-            style={{
-              width: `${Math.round(progress * 100)}%`,
-              background: isRewarded
-                ? 'linear-gradient(90deg, #22C55E 0%, #38BDF8 50%, #F5C451 100%)'
-                : 'linear-gradient(90deg, #2563EB 0%, #38BDF8 55%, #F5C451 100%)',
-            }}
-          />
-        </div>
-
-        {/* Bottom Action Footer */}
-        <div className="px-5 py-4 bg-[#070B14]/95 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="relative w-11 h-11 shrink-0 flex items-center justify-center">
-              <svg viewBox="0 0 44 44" className="w-11 h-11 -rotate-90">
-                <circle
-                  cx="22"
-                  cy="22"
-                  r={ringRadius}
-                  fill="none"
-                  stroke="rgba(255,255,255,0.14)"
-                  strokeWidth="3.5"
-                />
-                <circle
-                  cx="22"
-                  cy="22"
-                  r={ringRadius}
-                  fill="none"
-                  stroke={canProceed ? '#22C55E' : '#F5C451'}
-                  strokeWidth="3.5"
-                  strokeLinecap="round"
-                  strokeDasharray={ringCirc}
-                  strokeDashoffset={ringOffset}
-                />
-              </svg>
-              <span className="absolute font-mono-num text-xs font-bold text-white">
-                {canProceed ? <Check className="w-4 h-4 text-emerald-400" /> : `${secondsLeft}s`}
-              </span>
-            </div>
-
-            <div className="text-left leading-tight">
-              <div className="text-xs font-bold text-white">
-                {canProceed
-                  ? isRewarded
-                    ? 'Reward Ready'
-                    : 'Ready to continue'
-                  : isRewarded
-                    ? `Reward unlocks in ${secondsLeft}s`
-                    : `Skip available in ${secondsLeft}s`}
-              </div>
-              <div className="text-[10px] font-mono-num text-slate-400">
-                {request.label}
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
-            {isRewarded && !canProceed && (
+            {(canProceed || isRewarded) && (
               <button
                 type="button"
-                onClick={() => handleFinish(false)}
-                className="btn-steel rounded-xl px-4 py-2.5 text-xs font-semibold cursor-pointer"
+                onClick={() => handleFinish(canProceed && !isRewarded ? true : canProceed)}
+                className="w-8 h-8 rounded-lg bg-white/10 border border-white/15 flex items-center justify-center text-slate-200 hover:text-white hover:bg-white/20 cursor-pointer"
+                aria-label="Close ad"
+                title="Close"
               >
-                Cancel
+                <X className="w-4 h-4" />
               </button>
             )}
-
-            <button
-              type="button"
-              disabled={!canProceed}
-              onClick={() => handleFinish(true)}
-              className={`clip-game-sm px-6 py-2.5 font-display font-bold text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-1.5 w-full sm:w-auto ${
-                canProceed
-                  ? 'btn-ember cursor-pointer'
-                  : 'bg-slate-800/80 border border-slate-700 text-slate-500 cursor-not-allowed'
-              }`}
-            >
-              {isRewarded ? (
-                <>
-                  <Gift className="w-4 h-4" />
-                  <span>{canProceed ? 'Claim Reward' : `Wait ${secondsLeft}s`}</span>
-                </>
-              ) : (
-                <>
-                  <Play className="w-3.5 h-3.5 fill-current" />
-                  <span>{canProceed ? 'Skip / Continue' : `Skip in ${secondsLeft}s`}</span>
-                  {canProceed && <ChevronRight className="w-4 h-4" />}
-                </>
-              )}
-            </button>
           </div>
         </div>
-      </div>
 
-      <div className="mt-3 text-[10px] font-mono-num text-slate-500 text-center max-w-md">
-        Remove Ads anytime in Settings for an uninterrupted experience
+        {/* Main Ad Stage Card — compact horizontal split on 16:9 screens so footer controls never clip */}
+        <div className="game-panel clip-game-md w-full overflow-hidden border border-[#F5C451]/45 shadow-[0_24px_80px_rgba(0,0,0,0.85)] flex flex-col">
+          {showLiveSlot ? (
+            <div className="p-3 sm:p-5 min-h-[180px] sm:min-h-[220px] flex flex-col items-center justify-center bg-[#0B1120]">
+              <ins
+                className="adsbygoogle"
+                style={{ display: 'block', width: '100%', minHeight: '180px' }}
+                data-ad-client={AD_CONFIG.clientId}
+                data-ad-slot={request.adSlot}
+                data-ad-format="auto"
+                data-full-width-responsive="true"
+              />
+            </div>
+          ) : (
+            <div
+              className="relative px-4 py-5 sm:px-7 sm:py-6 lg:py-9 flex flex-col sm:flex-row items-center sm:items-center text-center sm:text-left gap-3.5 sm:gap-6 overflow-hidden"
+              style={{
+                background: `radial-gradient(circle at 30% 45%, ${card.glow} 0%, rgba(11,17,32,0.96) 72%)`,
+              }}
+            >
+              <div
+                className="pointer-events-none absolute -top-16 left-1/4 w-56 h-56 rounded-full blur-3xl opacity-45"
+                style={{ backgroundColor: card.accent }}
+              />
+
+              <div className="relative inline-flex items-center justify-center w-14 h-14 sm:w-20 sm:h-20 rounded-2xl bg-black/50 border border-white/25 shadow-[0_12px_32px_rgba(0,0,0,0.6)] shrink-0">
+                {isRewarded ? (
+                  request.placement === 'revive' ? (
+                    <Heart className="w-7 h-7 sm:w-10 sm:h-10 text-rose-400 fill-rose-400/30" />
+                  ) : request.placement === 'double_victory' ? (
+                    <Coins className="w-7 h-7 sm:w-10 sm:h-10 text-[#FFE07D]" />
+                  ) : (
+                    <Gift className="w-7 h-7 sm:w-10 sm:h-10 text-[#F5C451]" />
+                  )
+                ) : (
+                  <CardIcon className="w-7 h-7 sm:w-10 sm:h-10" style={{ color: card.accent }} />
+                )}
+              </div>
+
+              <div className="relative min-w-0 flex-1">
+                <div
+                  className="text-[9px] sm:text-[10px] font-mono-num font-bold uppercase tracking-[0.24em] mb-1"
+                  style={{ color: card.accent }}
+                >
+                  {isRewarded ? 'Rewarded Ad · Test Mode' : card.eyebrow}
+                </div>
+
+                <h3 className="font-display text-xl sm:text-3xl lg:text-4xl font-bold uppercase text-white leading-tight drop-shadow">
+                  {isRewarded ? request.label : card.title}
+                </h3>
+
+                <p className="text-[11px] sm:text-xs lg:text-sm text-slate-300 mt-1.5 leading-relaxed">
+                  {isRewarded
+                    ? `Short preview break to unlock: ${request.rewardSummary ?? 'Bonus Reward'}.`
+                    : card.desc}
+                </p>
+
+                {isRewarded && request.rewardSummary && (
+                  <div className="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/20 border border-[#F5C451]/70 text-[#FFE07D] font-mono-num text-[11px] font-bold">
+                    <Gift className="w-3.5 h-3.5" />
+                    <span>Reward: {request.rewardSummary}</span>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Progress Bar */}
+          <div className="h-1.5 w-full bg-black/80 overflow-hidden shrink-0">
+            <div
+              className="h-full transition-all duration-100 ease-linear"
+              style={{
+                width: `${Math.round(progress * 100)}%`,
+                background: isRewarded
+                  ? 'linear-gradient(90deg, #22C55E 0%, #38BDF8 50%, #F5C451 100%)'
+                  : 'linear-gradient(90deg, #2563EB 0%, #38BDF8 55%, #F5C451 100%)',
+              }}
+            />
+          </div>
+
+          {/* Bottom Action Footer — Always visible inside 16:9 viewport */}
+          <div className="px-4 py-2.5 sm:px-5 sm:py-3.5 bg-[#070B14]/95 border-t border-white/10 flex items-center justify-between gap-3 shrink-0">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <div className="relative w-9 h-9 sm:w-11 sm:h-11 shrink-0 flex items-center justify-center">
+                <svg viewBox="0 0 44 44" className="w-full h-full -rotate-90">
+                  <circle
+                    cx="22"
+                    cy="22"
+                    r={ringRadius}
+                    fill="none"
+                    stroke="rgba(255,255,255,0.14)"
+                    strokeWidth="3.5"
+                  />
+                  <circle
+                    cx="22"
+                    cy="22"
+                    r={ringRadius}
+                    fill="none"
+                    stroke={canProceed ? '#22C55E' : '#F5C451'}
+                    strokeWidth="3.5"
+                    strokeLinecap="round"
+                    strokeDasharray={ringCirc}
+                    strokeDashoffset={ringOffset}
+                  />
+                </svg>
+                <span className="absolute font-mono-num text-[10px] sm:text-xs font-bold text-white">
+                  {canProceed ? <Check className="w-4 h-4 text-emerald-400" /> : `${secondsLeft}s`}
+                </span>
+              </div>
+
+              <div className="text-left leading-tight min-w-0">
+                <div className="text-[11px] sm:text-xs font-bold text-white truncate">
+                  {canProceed
+                    ? isRewarded
+                      ? 'Reward Ready'
+                      : 'Ready to continue'
+                    : isRewarded
+                      ? `Reward unlocks in ${secondsLeft}s`
+                      : `Skip available in ${secondsLeft}s`}
+                </div>
+                <div className="text-[9px] sm:text-[10px] font-mono-num text-slate-400 truncate">
+                  {request.label}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              {isRewarded && !canProceed && (
+                <button
+                  type="button"
+                  onClick={() => handleFinish(false)}
+                  className="btn-steel rounded-xl px-3 py-2 text-[11px] sm:text-xs font-semibold cursor-pointer"
+                >
+                  Cancel
+                </button>
+              )}
+
+              <button
+                type="button"
+                disabled={!canProceed}
+                onClick={() => handleFinish(true)}
+                className={`clip-game-sm px-4 sm:px-6 py-2 sm:py-2.5 font-display font-bold text-[11px] sm:text-sm uppercase tracking-wider flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                  canProceed
+                    ? 'btn-ember cursor-pointer'
+                    : 'bg-slate-800/80 border border-slate-700 text-slate-500 cursor-not-allowed'
+                }`}
+              >
+                {isRewarded ? (
+                  <>
+                    <Gift className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                    <span>{canProceed ? 'Claim Reward' : `Wait ${secondsLeft}s`}</span>
+                  </>
+                ) : (
+                  <>
+                    <Play className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-current" />
+                    <span>{canProceed ? 'Skip / Continue' : `Skip in ${secondsLeft}s`}</span>
+                    {canProceed && <ChevronRight className="w-4 h-4" />}
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="landscape-hide-short mt-2.5 text-[10px] font-mono-num text-slate-500 text-center">
+          Remove Ads anytime in Settings for an uninterrupted experience
+        </div>
       </div>
     </div>
   );

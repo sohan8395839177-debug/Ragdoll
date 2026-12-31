@@ -58,8 +58,10 @@ export class RagdollBody {
   public platformIndex = -1;
   public animTime = Math.random() * 10;
   public moveInput = 0; // -1..1 horizontal walk intent
+  public crouching = false; // down mode: crouch on ground, fast-drop in air
   public aimAngle = 0; // world aim angle in XY plane (radians)
   public drawCharge = 0; // 0..1
+  public bowRecoil = 0; // 1 -> 0 kickback & string twang impulse after firing
   public frozenFactor = 1; // 1 = normal, 0.35 = frozen
   public fellOutOfWorld = false;
 
@@ -159,6 +161,8 @@ export class RagdollBody {
     this.rootVx = 0;
     this.rootVy = 0;
     this.drawCharge = 0;
+    this.bowRecoil = 0;
+    this.crouching = false;
     this.frozenFactor = 1;
     this.buildSkeleton(spawnX, spawnY);
   }
@@ -261,6 +265,7 @@ export class RagdollBody {
   public step(dt: number, platforms: PlatformDef[], moveSpeed = 6.2): void {
     this.animTime += dt * this.frozenFactor;
     if (this.stunTimer > 0) this.stunTimer = Math.max(0, this.stunTimer - dt);
+    if (this.bowRecoil > 0) this.bowRecoil = Math.max(0, this.bowRecoil - dt * 4.5);
 
     const gStep = GRAVITY * dt * dt;
     const damping = this.isRagdoll ? 0.988 : 0.96;
@@ -268,7 +273,8 @@ export class RagdollBody {
     // 1. Update active character controller root (if alive)
     if (!this.isRagdoll) {
       const onIce = Boolean(this.grounded && this.currentPlatform?.slippery);
-      const targetVx = this.moveInput * moveSpeed * this.frozenFactor * (onIce ? 1.18 : 1.0);
+      const crouchSpeedMult = this.grounded && this.crouching ? 0.52 : 1.0;
+      const targetVx = this.moveInput * moveSpeed * crouchSpeedMult * this.frozenFactor * (onIce ? 1.18 : 1.0);
       const accel = this.grounded ? (onIce ? 2.1 : 14) : 6;
       const blend = 1 - Math.exp(-accel * dt);
       if (this.stunTimer < 0.05) {
@@ -276,7 +282,8 @@ export class RagdollBody {
       } else {
         this.rootVx *= Math.pow(onIce ? 0.72 : 0.25, dt);
       }
-      this.rootVy += GRAVITY * dt;
+      const fastDropMult = !this.grounded && this.crouching ? 2.2 : 1.0;
+      this.rootVy = Math.max(-28, this.rootVy + GRAVITY * fastDropMult * dt);
       this.rootX += this.rootVx * dt;
       this.rootY += this.rootVy * dt;
 
@@ -440,25 +447,36 @@ export class RagdollBody {
 
     // Breathing + walking bob
     const isMoving = Math.abs(this.moveInput) > 0.1 && this.grounded;
-    const walkPhase = this.animTime * 9.5;
-    const bob = isMoving ? Math.abs(Math.sin(walkPhase)) * 0.07 * s : Math.sin(this.animTime * 2.5) * 0.025 * s;
-    const stride = isMoving ? Math.sin(walkPhase) * 0.34 * s : 0;
+    const isCrouchingGround = this.crouching && this.grounded;
+    const walkPhase = this.animTime * (isCrouchingGround ? 7.2 : 9.5);
+    const bob = isMoving
+      ? Math.abs(Math.sin(walkPhase)) * (isCrouchingGround ? 0.04 : 0.07) * s
+      : Math.sin(this.animTime * 2.5) * 0.025 * s;
+    const stride = isMoving ? Math.sin(walkPhase) * (isCrouchingGround ? 0.22 : 0.34) * s : 0;
 
     // Aim direction unit vector
     const aimX = Math.cos(this.aimAngle);
     const aimY = Math.sin(this.aimAngle);
-    // Subtle torso lean while drawing
-    const leanX = -aimX * 0.06 * this.drawCharge * s;
+    // Subtle torso lean while drawing (forward tuck when crouching)
+    const crouchDrop = isCrouchingGround ? 0.44 * s : 0;
+    const crouchForward = isCrouchingGround ? f * 0.1 * s : 0;
+    const leanX = -aimX * 0.06 * this.drawCharge * s + crouchForward;
 
-    this.pullToward(NodeIdx.PELVIS, bx, by + 1.0 * s + bob, 0, 0.38 * stunDamp);
-    this.pullToward(NodeIdx.CHEST, bx + leanX, by + 1.54 * s + bob, 0, 0.32 * stunDamp);
-    this.pullToward(NodeIdx.NECK, bx + leanX * 1.2, by + 1.78 * s + bob, 0, 0.28 * stunDamp);
-    this.pullToward(NodeIdx.HEAD, bx + leanX * 1.3 + aimX * 0.06 * s, by + 2.04 * s + bob + aimY * 0.04 * s, 0, 0.24 * stunDamp);
+    this.pullToward(NodeIdx.PELVIS, bx, by + (1.0 * s - crouchDrop * 0.86) + bob, 0, 0.42 * stunDamp);
+    this.pullToward(NodeIdx.CHEST, bx + leanX, by + (1.54 * s - crouchDrop) + bob, 0, 0.36 * stunDamp);
+    this.pullToward(NodeIdx.NECK, bx + leanX * 1.2, by + (1.78 * s - crouchDrop * 1.06) + bob, 0, 0.32 * stunDamp);
+    this.pullToward(
+      NodeIdx.HEAD,
+      bx + leanX * 1.3 + aimX * 0.06 * s,
+      by + (2.04 * s - crouchDrop * 1.12) + bob + aimY * 0.04 * s,
+      0,
+      0.28 * stunDamp
+    );
 
     // Shoulders
-    const shoulderY = by + 1.62 * s + bob;
-    this.pullToward(NodeIdx.L_SHOULDER, bx + leanX, shoulderY, 0.24 * s, 0.32 * stunDamp);
-    this.pullToward(NodeIdx.R_SHOULDER, bx + leanX, shoulderY, -0.24 * s, 0.32 * stunDamp);
+    const shoulderY = by + (1.62 * s - crouchDrop) + bob;
+    this.pullToward(NodeIdx.L_SHOULDER, bx + leanX, shoulderY, 0.24 * s, 0.36 * stunDamp);
+    this.pullToward(NodeIdx.R_SHOULDER, bx + leanX, shoulderY, -0.24 * s, 0.36 * stunDamp);
 
     // Bow arm (Left hand aims directly along aimAngle)
     const bowDist = 0.72 * s;
@@ -491,12 +509,20 @@ export class RagdollBody {
       0.38 * stunDamp
     );
 
-    // Legs (walk stride when moving, airborne tuck when jumping, athletic stance otherwise)
+    // Legs (crouched low stance, walk stride, airborne tuck, or athletic stance)
     if (!this.grounded) {
-      this.pullToward(NodeIdx.L_KNEE, bx + f * 0.28 * s, by + 0.72 * s, 0.16 * s, 0.3 * stunDamp);
-      this.pullToward(NodeIdx.L_FOOT, bx + f * 0.12 * s, by + 0.34 * s, 0.16 * s, 0.28 * stunDamp);
-      this.pullToward(NodeIdx.R_KNEE, bx - f * 0.1 * s, by + 0.64 * s, -0.16 * s, 0.3 * stunDamp);
-      this.pullToward(NodeIdx.R_FOOT, bx - f * 0.26 * s, by + 0.24 * s, -0.16 * s, 0.28 * stunDamp);
+      const dropTuck = this.crouching ? 0.1 * s : 0;
+      this.pullToward(NodeIdx.L_KNEE, bx + f * 0.28 * s, by + (0.72 - dropTuck) * s, 0.16 * s, 0.32 * stunDamp);
+      this.pullToward(NodeIdx.L_FOOT, bx + f * 0.12 * s, by + (0.34 - dropTuck * 0.5) * s, 0.16 * s, 0.28 * stunDamp);
+      this.pullToward(NodeIdx.R_KNEE, bx - f * 0.1 * s, by + (0.64 - dropTuck) * s, -0.16 * s, 0.32 * stunDamp);
+      this.pullToward(NodeIdx.R_FOOT, bx - f * 0.26 * s, by + (0.24 - dropTuck * 0.5) * s, -0.16 * s, 0.28 * stunDamp);
+    } else if (isCrouchingGround) {
+      const lLift = isMoving ? Math.max(0, Math.cos(walkPhase)) * 0.1 * s : 0;
+      const rLift = isMoving ? Math.max(0, -Math.cos(walkPhase)) * 0.1 * s : 0;
+      this.pullToward(NodeIdx.L_KNEE, bx + stride * 0.45 + f * 0.36 * s, by + 0.38 * s + lLift * 0.4, 0.2 * s, 0.4 * stunDamp);
+      this.pullToward(NodeIdx.L_FOOT, bx + stride + f * 0.28 * s, by + 0.08 * s + lLift, 0.2 * s, 0.46 * stunDamp);
+      this.pullToward(NodeIdx.R_KNEE, bx - stride * 0.45 - f * 0.18 * s, by + 0.34 * s + rLift * 0.4, -0.2 * s, 0.4 * stunDamp);
+      this.pullToward(NodeIdx.R_FOOT, bx - stride - f * 0.32 * s, by + 0.08 * s + rLift, -0.2 * s, 0.46 * stunDamp);
     } else if (isMoving) {
       const lLift = Math.max(0, Math.cos(walkPhase)) * 0.22 * s;
       const rLift = Math.max(0, -Math.cos(walkPhase)) * 0.22 * s;
@@ -518,6 +544,19 @@ export class RagdollBody {
   public getBowOrigin(): { x: number; y: number; z: number } {
     const lh = this.nodes[NodeIdx.L_HAND];
     return { x: lh.x, y: lh.y, z: 0 };
+  }
+
+  /**
+   * Returns the world position of the bow's front arrow-rest / tip along the aim direction.
+   */
+  public getBowTipOrigin(angle = this.aimAngle): { x: number; y: number; z: number } {
+    const lh = this.nodes[NodeIdx.L_HAND];
+    const dist = 0.58 * this.scale;
+    return {
+      x: lh.x + Math.cos(angle) * dist,
+      y: lh.y + Math.sin(angle) * dist,
+      z: 0,
+    };
   }
 
   public getHeadPosition(): { x: number; y: number; z: number } {

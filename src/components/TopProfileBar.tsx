@@ -31,20 +31,20 @@ export const TopProfileBar: React.FC<TopProfileBarProps> = ({
   return (
     <header className="pointer-events-auto w-full flex items-center justify-between gap-2 sm:gap-4">
       {/* LEFT: Sleek Obsidian Commander Badge */}
-      <div className="game-glass clip-game-sm flex items-center gap-2.5 sm:gap-3 px-2.5 py-2 sm:px-3.5 sm:py-2 min-w-0">
-        <div className="relative w-10 h-10 sm:w-11 sm:h-11 rounded-lg overflow-hidden border-2 border-[#F5C451] bg-slate-900 shrink-0 shadow-[0_0_16px_rgba(245,196,81,0.35)]">
+      <div className="game-glass clip-game-sm flex items-center gap-2 sm:gap-3 px-2 py-1.5 sm:px-3.5 sm:py-2 min-w-0">
+        <div className="relative w-8 h-8 sm:w-10 sm:h-10 lg:w-11 lg:h-11 rounded-lg overflow-hidden border-2 border-[#F5C451] bg-slate-900 shrink-0 shadow-[0_0_16px_rgba(245,196,81,0.35)]">
           <img
             src={PLAYER_AVATAR_URL}
             alt="Player archer avatar"
             referrerPolicy="no-referrer"
             className="w-full h-full object-cover object-top"
           />
-          <div className="absolute bottom-0 right-0 px-1.5 py-px bg-gradient-to-r from-[#FF6B2B] to-[#F5A623] text-[9px] font-mono-num font-bold text-slate-950 leading-tight rounded-tl-md">
+          <div className="absolute bottom-0 right-0 px-1 py-px bg-gradient-to-r from-[#FF6B2B] to-[#F5A623] text-[8px] sm:text-[9px] font-mono-num font-bold text-slate-950 leading-tight rounded-tl-md">
             {snap.playerLevel}
           </div>
         </div>
 
-        <div className="min-w-0 w-32 sm:w-44">
+        <div className="min-w-0 w-28 sm:w-40 lg:w-44">
           <div className="flex items-center gap-1.5">
             {editing ? (
               <div className="flex items-center gap-1 w-full">
@@ -71,7 +71,7 @@ export const TopProfileBar: React.FC<TopProfileBarProps> = ({
               </div>
             ) : (
               <>
-                <span className="font-display font-bold text-xs sm:text-sm text-white truncate tracking-wide">
+                <span className="font-display font-bold text-xs sm:text-sm text-white truncate tracking-wide leading-tight">
                   {snap.playerName}
                 </span>
                 <button
@@ -89,7 +89,7 @@ export const TopProfileBar: React.FC<TopProfileBarProps> = ({
             )}
           </div>
 
-          <div className="mt-1 flex items-center gap-2">
+          <div className="mt-0.5 sm:mt-1 flex items-center gap-1.5 sm:gap-2">
             <div className="game-well h-1.5 flex-1 rounded-full overflow-hidden">
               <div
                 className="h-full transition-all duration-300 rounded-full"
@@ -105,7 +105,7 @@ export const TopProfileBar: React.FC<TopProfileBarProps> = ({
             </span>
           </div>
           {snap.playerTitle && (
-            <div className="mt-0.5 inline-flex items-center gap-1 text-[9px] font-display font-bold tracking-wider uppercase text-[#F5C451] truncate max-w-full">
+            <div className="landscape-hide-short mt-0.5 inline-flex items-center gap-1 text-[9px] font-display font-bold tracking-wider uppercase text-[#F5C451] truncate max-w-full">
               <Crown className="w-2.5 h-2.5 text-[#F5C451] shrink-0" />
               <span className="truncate">{snap.playerTitle}</span>
             </div>
@@ -115,14 +115,14 @@ export const TopProfileBar: React.FC<TopProfileBarProps> = ({
 
       {/* RIGHT: Gold + Skulls + Chrome Icon Buttons */}
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        <div className="game-glass clip-game-sm flex items-center gap-2.5 sm:gap-3.5 px-3 py-2 sm:px-4 sm:py-2.5 text-xs sm:text-sm font-mono-num font-bold">
-          <span className="flex items-center gap-1.5 text-[#FFE07D]" title="Gold Coins">
-            <Coins className="w-4 h-4 text-[#F5C451] drop-shadow-[0_0_6px_rgba(245,196,81,0.7)]" />
+        <div className="game-glass clip-game-sm flex items-center gap-2 sm:gap-3.5 px-2.5 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-sm font-mono-num font-bold">
+          <span className="flex items-center gap-1 sm:gap-1.5 text-[#FFE07D]" title="Gold Coins">
+            <Coins className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#F5C451] drop-shadow-[0_0_6px_rgba(245,196,81,0.7)]" />
             <span>{snap.coins}</span>
           </span>
-          <span className="h-4 w-px bg-white/15" />
-          <span className="flex items-center gap-1.5 text-rose-300" title="Skulls">
-            <Skull className="w-4 h-4 text-rose-400 drop-shadow-[0_0_6px_rgba(244,63,94,0.7)]" />
+          <span className="h-3.5 w-px bg-white/15" />
+          <span className="flex items-center gap-1 sm:gap-1.5 text-rose-300" title="Skulls">
+            <Skull className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-rose-400 drop-shadow-[0_0_6px_rgba(244,63,94,0.7)]" />
             <span>{snap.skulls}</span>
           </span>
         </div>
@@ -131,21 +131,21 @@ export const TopProfileBar: React.FC<TopProfileBarProps> = ({
           type="button"
           onClick={onOpenSettings}
           aria-label="Settings"
-          className="btn-steel h-10 w-10 rounded-xl flex items-center justify-center cursor-pointer"
+          className="btn-steel h-8 w-8 sm:h-10 sm:w-10 rounded-xl flex items-center justify-center cursor-pointer"
         >
-          <Settings className="w-4 h-4 text-[#F5C451]" />
+          <Settings className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#F5C451]" />
         </button>
 
         <button
           type="button"
           onClick={onToggleMute}
           aria-label={snap.muted ? 'Unmute audio' : 'Mute audio'}
-          className="btn-steel h-10 w-10 rounded-xl flex items-center justify-center cursor-pointer"
+          className="btn-steel h-8 w-8 sm:h-10 sm:w-10 rounded-xl flex items-center justify-center cursor-pointer"
         >
           {snap.muted ? (
-            <VolumeX className="w-4 h-4 text-slate-400" />
+            <VolumeX className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-400" />
           ) : (
-            <Volume2 className="w-4 h-4 text-[#38BDF8]" />
+            <Volume2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#38BDF8]" />
           )}
         </button>
       </div>

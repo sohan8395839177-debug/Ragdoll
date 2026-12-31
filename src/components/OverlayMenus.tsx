@@ -11,6 +11,7 @@ import {
   Crown,
   Eye,
   FastForward,
+  FileText,
   Flame,
   Gauge,
   Gift,
@@ -40,6 +41,7 @@ import {
   Video,
   Volume2,
   VolumeX,
+  X,
   Zap,
 } from 'lucide-react';
 import {
@@ -58,6 +60,7 @@ import { getSkinSpec, getWorldForLevel, PLAYER_SKINS, WORLDS } from '../game/wor
 import { TopProfileBar } from './TopProfileBar';
 import { WeaponPreview3D } from './WeaponPreview3D';
 import { GoogleAdBanner } from './AdOverlay';
+import { PWAInstallButton } from './PWAControls';
 import { ConsentStatus } from '../game/adsManager';
 import thumbTrainingForest from '../assets/images/thumb_training_forest_1798431973050.jpg';
 import thumbDesertTemple from '../assets/images/thumb_desert_temple_1798431973946.jpg';
@@ -502,6 +505,7 @@ export const OverlayMenus: React.FC<OverlayMenusProps> = ({
   const [confirmReset, setConfirmReset] = useState(false);
   const [adBusy, setAdBusy] = useState(false);
   const [adMessage, setAdMessage] = useState<string | null>(null);
+  const [legalDoc, setLegalDoc] = useState<'privacy' | 'terms' | null>(null);
   const [selectedArmoryType, setSelectedArmoryType] = useState<ArrowType>(snap.selectedArrow);
   const [selectedWorldId, setSelectedWorldId] = useState<number>(() => getWorldForLevel(snap.saveData.unlockedLevel).id);
 
@@ -535,7 +539,7 @@ export const OverlayMenus: React.FC<OverlayMenusProps> = ({
 
     return (
       <div
-        className="absolute inset-0 z-20 flex flex-col justify-between p-3.5 sm:p-6 pointer-events-none"
+        className="absolute inset-0 z-20 flex flex-col justify-between p-2.5 sm:p-4 lg:p-6 overflow-hidden pointer-events-none"
         style={{
           background:
             'radial-gradient(circle at 32% 46%, rgba(30,58,138,0.14) 0%, rgba(12,24,48,0.34) 48%, rgba(5,10,22,0.78) 100%)',
@@ -550,7 +554,7 @@ export const OverlayMenus: React.FC<OverlayMenusProps> = ({
         />
 
         {/* Top Commander Bar */}
-        <div className="relative z-10 max-w-7xl w-full mx-auto">
+        <div className="relative z-10 max-w-7xl w-full mx-auto shrink-0">
           <TopProfileBar
             snap={snap}
             onOpenSettings={() => {
@@ -562,13 +566,13 @@ export const OverlayMenus: React.FC<OverlayMenusProps> = ({
           />
         </div>
 
-        {/* Asymmetric 3D Showcase Grid */}
-        <div className="relative z-10 max-w-7xl w-full mx-auto my-auto grid grid-cols-1 lg:grid-cols-12 items-center gap-6 lg:gap-8 py-2">
+        {/* Asymmetric 3D Showcase Grid — Side-by-side on all 16:9 landscape viewports (sm: 640px+) */}
+        <div className="relative z-10 max-w-7xl w-full mx-auto my-auto grid grid-cols-1 sm:grid-cols-12 items-center gap-3 sm:gap-5 lg:gap-8 py-1">
           {/* LEFT / CENTER: Floating 3D Extruded Game Logo + Live Arena Window */}
-          <div className="lg:col-span-7 flex flex-col items-center lg:items-start text-center lg:text-left pointer-events-none">
-            <div className="float-3d inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-gradient-to-r from-[#1E3A8A]/90 via-[#1D4ED8]/85 to-[#0F172A]/90 border border-[#7DD3FC]/55 shadow-[0_6px_0_rgba(12,26,64,0.9),0_14px_28px_rgba(0,0,0,0.55)] mb-4">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#FFE07D] shadow-[0_0_10px_#F5C451]" />
-              <span className="font-mono-num text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.26em] text-sky-100">
+          <div className="sm:col-span-6 lg:col-span-7 flex flex-col items-center sm:items-start text-center sm:text-left pointer-events-none min-w-0">
+            <div className="float-3d inline-flex items-center gap-2 px-3 py-1 lg:px-4 lg:py-1.5 rounded-full bg-gradient-to-r from-[#1E3A8A]/90 via-[#1D4ED8]/85 to-[#0F172A]/90 border border-[#7DD3FC]/55 shadow-[0_4px_0_rgba(12,26,64,0.9),0_10px_22px_rgba(0,0,0,0.55)] mb-2 lg:mb-4">
+              <span className="w-2 h-2 lg:w-2.5 lg:h-2.5 rounded-full bg-[#FFE07D] shadow-[0_0_10px_#F5C451]" />
+              <span className="font-mono-num text-[9px] lg:text-[11px] font-bold uppercase tracking-[0.2em] lg:tracking-[0.26em] text-sky-100 whitespace-nowrap">
                 50 Levels · 10 Worlds · 3D Edition
               </span>
             </div>
@@ -576,52 +580,52 @@ export const OverlayMenus: React.FC<OverlayMenusProps> = ({
             <h1 className="font-display font-bold uppercase leading-[0.88] tracking-wide select-none">
               <span
                 className="logo-3d-chrome block"
-                style={{ fontSize: 'clamp(2.9rem, 7.2vw, 5.8rem)' }}
+                style={{ fontSize: 'clamp(1.95rem, min(5.4vw, 13vh), 5.6rem)' }}
               >
                 RAGDOLL
               </span>
               <span
-                className="logo-3d-gold block -mt-1"
-                style={{ fontSize: 'clamp(3.1rem, 7.8vw, 6.2rem)' }}
+                className="logo-3d-gold block -mt-0.5 lg:-mt-1"
+                style={{ fontSize: 'clamp(2.1rem, min(5.8vw, 14vh), 6.0rem)' }}
               >
                 ARCHERS
               </span>
             </h1>
 
-            <div className="mt-4 inline-flex items-center gap-3">
-              <span className="h-[3px] w-10 rounded-full bg-gradient-to-r from-transparent to-[#38BDF8] shadow-[0_0_10px_#38BDF8]" />
-              <span className="font-display text-sm sm:text-base font-bold uppercase tracking-[0.34em] text-[#BAE6FD] drop-shadow-[0_3px_10px_rgba(0,0,0,0.95)]">
+            <div className="mt-2 lg:mt-4 inline-flex items-center gap-2.5 lg:gap-3">
+              <span className="h-[2px] lg:h-[3px] w-7 lg:w-10 rounded-full bg-gradient-to-r from-transparent to-[#38BDF8] shadow-[0_0_10px_#38BDF8]" />
+              <span className="font-display text-xs lg:text-base font-bold uppercase tracking-[0.28em] lg:tracking-[0.34em] text-[#BAE6FD] drop-shadow-[0_3px_10px_rgba(0,0,0,0.95)]">
                 Epic Battle
               </span>
-              <span className="h-[3px] w-10 rounded-full bg-gradient-to-l from-transparent to-[#F5C451] shadow-[0_0_10px_#F5C451]" />
+              <span className="h-[2px] lg:h-[3px] w-7 lg:w-10 rounded-full bg-gradient-to-l from-transparent to-[#F5C451] shadow-[0_0_10px_#F5C451]" />
             </div>
 
-            {/* Bottom-Left 3D Floating Stat Capsule (desktop) */}
-            <div className="hidden lg:flex items-center gap-5 mt-8 px-5 py-3.5 stat-capsule-3d pointer-events-auto">
+            {/* Bottom-Left 3D Floating Stat Capsule (all landscape screens sm+) */}
+            <div className="hidden sm:flex items-center gap-3.5 lg:gap-5 mt-3 lg:mt-8 px-3.5 py-2 lg:px-5 lg:py-3.5 stat-capsule-3d pointer-events-auto">
               <div>
-                <div className="text-[9px] font-mono-num uppercase tracking-[0.2em] text-sky-300/85">
+                <div className="text-[8px] lg:text-[9px] font-mono-num uppercase tracking-[0.18em] text-sky-300/85">
                   Current Stage
                 </div>
-                <div className="font-display text-lg font-bold text-white leading-tight">
+                <div className="font-display text-xs lg:text-lg font-bold text-white leading-tight whitespace-nowrap">
                   #{snap.saveData.unlockedLevel} · <span className="text-[#FFE07D]">{activeWorld.shortName}</span>
                 </div>
               </div>
-              <span className="h-8 w-px bg-white/15" />
+              <span className="h-6 lg:h-8 w-px bg-white/15" />
               <div>
-                <div className="text-[9px] font-mono-num uppercase tracking-[0.2em] text-sky-300/85">
+                <div className="text-[8px] lg:text-[9px] font-mono-num uppercase tracking-[0.18em] text-sky-300/85">
                   Progress
                 </div>
-                <div className="font-display text-lg font-bold text-white leading-tight">
-                  {totalCleared}/{LEVELS.length} <span className="text-emerald-400 text-sm">({worldPct}%)</span>
+                <div className="font-display text-xs lg:text-lg font-bold text-white leading-tight whitespace-nowrap">
+                  {totalCleared}/{LEVELS.length} <span className="text-emerald-400 text-[10px] lg:text-sm">({worldPct}%)</span>
                 </div>
               </div>
-              <span className="h-8 w-px bg-white/15" />
+              <span className="h-6 lg:h-8 w-px bg-white/15" />
               <div>
-                <div className="text-[9px] font-mono-num uppercase tracking-[0.2em] text-sky-300/85">
+                <div className="text-[8px] lg:text-[9px] font-mono-num uppercase tracking-[0.18em] text-sky-300/85">
                   Stars
                 </div>
-                <div className="font-display text-lg font-bold text-[#FFE07D] leading-tight inline-flex items-center gap-1">
-                  <Star className="w-4 h-4 fill-[#F5C451] text-[#F5C451]" />
+                <div className="font-display text-xs lg:text-lg font-bold text-[#FFE07D] leading-tight inline-flex items-center gap-1 whitespace-nowrap">
+                  <Star className="w-3.5 h-3.5 lg:w-4 lg:h-4 fill-[#F5C451] text-[#F5C451]" />
                   {totalStars}
                 </div>
               </div>
@@ -629,8 +633,8 @@ export const OverlayMenus: React.FC<OverlayMenusProps> = ({
           </div>
 
           {/* RIGHT: Sculpted 3D Sapphire-Titanium Command Console */}
-          <div className="lg:col-span-5 console-3d-stage w-full max-w-md mx-auto lg:ml-auto lg:mr-0 pointer-events-auto">
-            <div className="console-3d panel-enter p-4 sm:p-5 flex flex-col gap-3.5">
+          <div className="sm:col-span-6 lg:col-span-5 console-3d-stage w-full max-w-md mx-auto sm:ml-auto sm:mr-0 pointer-events-auto min-w-0">
+            <div className="console-3d panel-enter p-3.5 sm:p-4 lg:p-5 flex flex-col gap-2 sm:gap-2.5 lg:gap-3.5">
               {/* Top Console Header */}
               <div className="flex items-center justify-between px-1">
                 <span className="font-display text-[11px] font-bold uppercase tracking-[0.26em] text-sky-200">
@@ -645,39 +649,39 @@ export const OverlayMenus: React.FC<OverlayMenusProps> = ({
               <button
                 type="button"
                 onClick={() => onStartLevel(snap.saveData.unlockedLevel)}
-                className="play-slab-3d w-full px-5 py-4 flex items-center justify-between gap-3 cursor-pointer"
+                className="play-slab-3d w-full px-4 py-2.5 lg:px-5 lg:py-4 flex items-center justify-between gap-2.5 lg:gap-3 cursor-pointer"
               >
-                <div className="relative z-10 flex items-center gap-3.5">
-                  <div className="w-12 h-12 rounded-2xl bg-[#1F0F03]/16 border border-white/55 flex items-center justify-center shadow-inner">
-                    <Play className="w-6 h-6 fill-current" />
+                <div className="relative z-10 flex items-center gap-2.5 lg:gap-3.5 min-w-0">
+                  <div className="w-9 h-9 lg:w-12 lg:h-12 rounded-xl lg:rounded-2xl bg-[#1F0F03]/16 border border-white/55 flex items-center justify-center shadow-inner shrink-0">
+                    <Play className="w-4 h-4 lg:w-6 lg:h-6 fill-current" />
                   </div>
-                  <div className="text-left leading-tight">
-                    <div className="font-display font-bold text-2xl tracking-[0.1em] uppercase">
+                  <div className="text-left leading-tight min-w-0">
+                    <div className="font-display font-bold text-lg lg:text-2xl tracking-[0.08em] uppercase truncate">
                       Play Now
                     </div>
-                    <div className="font-mono-num text-[10px] font-bold uppercase tracking-wider opacity-85">
+                    <div className="font-mono-num text-[9px] lg:text-[10px] font-bold uppercase tracking-wider opacity-85 truncate">
                       Stage {snap.saveData.unlockedLevel} · {activeWorld.name}
                     </div>
                   </div>
                 </div>
-                <ChevronRight className="relative z-10 w-7 h-7 stroke-[2.5]" />
+                <ChevronRight className="relative z-10 w-5 h-5 lg:w-7 lg:h-7 stroke-[2.5] shrink-0" />
               </button>
 
               {/* 2x3 Raised 3D Navigation Tiles */}
-              <div className="grid grid-cols-2 gap-2.5 pt-1">
+              <div className="grid grid-cols-2 gap-1.5 lg:gap-2.5 pt-0.5 lg:pt-1">
                 <button
                   type="button"
                   onClick={() => onSetPhase(GamePhase.LEVEL_SELECT)}
-                  className="tile-3d p-3 flex items-center gap-3 text-left cursor-pointer"
+                  className="tile-3d p-2.5 lg:p-3 flex items-center gap-2 lg:gap-3 text-left cursor-pointer"
                 >
-                  <div className="medallion-3d w-10 h-10 rounded-xl bg-gradient-to-br from-[#38BDF8] via-[#2563EB] to-[#1E3A8A] flex items-center justify-center shrink-0">
-                    <Crown className="w-5 h-5 text-white" />
+                  <div className="medallion-3d w-9 h-9 lg:w-10 lg:h-10 rounded-xl bg-gradient-to-br from-[#38BDF8] via-[#2563EB] to-[#1E3A8A] flex items-center justify-center shrink-0">
+                    <Crown className="w-4 h-4 lg:w-5 lg:h-5 text-white" />
                   </div>
                   <div className="min-w-0">
-                    <div className="font-display font-bold text-sm uppercase text-white leading-tight truncate">
+                    <div className="font-display font-bold text-xs lg:text-sm uppercase text-white leading-tight truncate">
                       Worlds
                     </div>
-                    <div className="font-mono-num text-[10px] text-sky-300 font-semibold truncate">
+                    <div className="font-mono-num text-[9px] lg:text-[10px] text-sky-300 font-semibold truncate">
                       {totalCleared}/50 Maps
                     </div>
                   </div>
@@ -689,16 +693,16 @@ export const OverlayMenus: React.FC<OverlayMenusProps> = ({
                     setSelectedArmoryType(snap.selectedArrow);
                     onSetPhase(GamePhase.ARMORY);
                   }}
-                  className="tile-3d p-3 flex items-center gap-3 text-left cursor-pointer"
+                  className="tile-3d p-2.5 lg:p-3 flex items-center gap-2 lg:gap-3 text-left cursor-pointer"
                 >
-                  <div className="medallion-3d w-10 h-10 rounded-xl bg-gradient-to-br from-[#FB923C] via-[#EA580C] to-[#9A3412] flex items-center justify-center shrink-0">
-                    <Sword className="w-5 h-5 text-white" />
+                  <div className="medallion-3d w-9 h-9 lg:w-10 lg:h-10 rounded-xl bg-gradient-to-br from-[#FB923C] via-[#EA580C] to-[#9A3412] flex items-center justify-center shrink-0">
+                    <Sword className="w-4 h-4 lg:w-5 lg:h-5 text-white" />
                   </div>
                   <div className="min-w-0">
-                    <div className="font-display font-bold text-sm uppercase text-white leading-tight truncate">
+                    <div className="font-display font-bold text-xs lg:text-sm uppercase text-white leading-tight truncate">
                       Armory
                     </div>
-                    <div className="font-mono-num text-[10px] text-orange-300 font-semibold truncate">
+                    <div className="font-mono-num text-[9px] lg:text-[10px] text-orange-300 font-semibold truncate">
                       {snap.unlockedArrows.length}/{ARROW_ORDER.length} Gear
                     </div>
                   </div>
@@ -707,16 +711,16 @@ export const OverlayMenus: React.FC<OverlayMenusProps> = ({
                 <button
                   type="button"
                   onClick={() => onSetPhase(GamePhase.UPGRADES)}
-                  className="tile-3d p-3 flex items-center gap-3 text-left cursor-pointer"
+                  className="tile-3d p-2.5 lg:p-3 flex items-center gap-2 lg:gap-3 text-left cursor-pointer"
                 >
-                  <div className="medallion-3d w-10 h-10 rounded-xl bg-gradient-to-br from-[#4ADE80] via-[#16A34A] to-[#14532D] flex items-center justify-center shrink-0">
-                    <Shield className="w-5 h-5 text-white" />
+                  <div className="medallion-3d w-9 h-9 lg:w-10 lg:h-10 rounded-xl bg-gradient-to-br from-[#4ADE80] via-[#16A34A] to-[#14532D] flex items-center justify-center shrink-0">
+                    <Shield className="w-4 h-4 lg:w-5 lg:h-5 text-white" />
                   </div>
                   <div className="min-w-0">
-                    <div className="font-display font-bold text-sm uppercase text-white leading-tight truncate">
+                    <div className="font-display font-bold text-xs lg:text-sm uppercase text-white leading-tight truncate">
                       Upgrades
                     </div>
-                    <div className="font-mono-num text-[10px] text-emerald-300 font-semibold truncate">
+                    <div className="font-mono-num text-[9px] lg:text-[10px] text-emerald-300 font-semibold truncate">
                       Power Up
                     </div>
                   </div>
@@ -725,21 +729,21 @@ export const OverlayMenus: React.FC<OverlayMenusProps> = ({
                 <button
                   type="button"
                   onClick={() => onSetPhase(GamePhase.DAILY_REWARDS)}
-                  className={`tile-3d p-3 flex items-center gap-3 text-left cursor-pointer ${
+                  className={`tile-3d p-2.5 lg:p-3 flex items-center gap-2 lg:gap-3 text-left cursor-pointer ${
                     snap.canClaimDaily ? 'border-[#F5C451] shadow-[0_5px_0_rgba(122,50,8,0.9),0_0_22px_rgba(245,196,81,0.4)]' : ''
                   }`}
                 >
                   {snap.canClaimDaily && (
-                    <span className="absolute top-2 right-2 w-2.5 h-2.5 rounded-full bg-[#FFE07D] shadow-[0_0_10px_#F5C451]" />
+                    <span className="absolute top-1.5 right-1.5 w-2 h-2 lg:w-2.5 lg:h-2.5 rounded-full bg-[#FFE07D] shadow-[0_0_10px_#F5C451]" />
                   )}
-                  <div className="medallion-3d w-10 h-10 rounded-xl bg-gradient-to-br from-[#FDE047] via-[#D97706] to-[#92400E] flex items-center justify-center shrink-0">
-                    <Gift className="w-5 h-5 text-[#1F0F03]" />
+                  <div className="medallion-3d w-9 h-9 lg:w-10 lg:h-10 rounded-xl bg-gradient-to-br from-[#FDE047] via-[#D97706] to-[#92400E] flex items-center justify-center shrink-0">
+                    <Gift className="w-4 h-4 lg:w-5 lg:h-5 text-[#1F0F03]" />
                   </div>
                   <div className="min-w-0">
-                    <div className="font-display font-bold text-sm uppercase text-white leading-tight truncate">
+                    <div className="font-display font-bold text-xs lg:text-sm uppercase text-white leading-tight truncate">
                       Daily
                     </div>
-                    <div className="font-mono-num text-[10px] text-[#FFE07D] font-semibold truncate">
+                    <div className="font-mono-num text-[9px] lg:text-[10px] text-[#FFE07D] font-semibold truncate">
                       {snap.canClaimDaily ? 'Claim Gift' : `Day ${snap.dailyStreak}`}
                     </div>
                   </div>
@@ -748,16 +752,16 @@ export const OverlayMenus: React.FC<OverlayMenusProps> = ({
                 <button
                   type="button"
                   onClick={() => onSetPhase(GamePhase.ACHIEVEMENTS)}
-                  className="tile-3d p-3 flex items-center gap-3 text-left cursor-pointer"
+                  className="tile-3d p-2.5 lg:p-3 flex items-center gap-2 lg:gap-3 text-left cursor-pointer"
                 >
-                  <div className="medallion-3d w-10 h-10 rounded-xl bg-gradient-to-br from-[#67E8F9] via-[#0284C7] to-[#0C4A6E] flex items-center justify-center shrink-0">
-                    <Trophy className="w-5 h-5 text-white" />
+                  <div className="medallion-3d w-9 h-9 lg:w-10 lg:h-10 rounded-xl bg-gradient-to-br from-[#67E8F9] via-[#0284C7] to-[#0C4A6E] flex items-center justify-center shrink-0">
+                    <Trophy className="w-4 h-4 lg:w-5 lg:h-5 text-white" />
                   </div>
                   <div className="min-w-0">
-                    <div className="font-display font-bold text-sm uppercase text-white leading-tight truncate">
+                    <div className="font-display font-bold text-xs lg:text-sm uppercase text-white leading-tight truncate">
                       Badges
                     </div>
-                    <div className="font-mono-num text-[10px] text-cyan-300 font-semibold truncate">
+                    <div className="font-mono-num text-[9px] lg:text-[10px] text-cyan-300 font-semibold truncate">
                       {unlockedAchCount}/{achievements.length} Done
                     </div>
                   </div>
@@ -769,16 +773,16 @@ export const OverlayMenus: React.FC<OverlayMenusProps> = ({
                     setConfirmReset(false);
                     onSetPhase(GamePhase.SETTINGS);
                   }}
-                  className="tile-3d p-3 flex items-center gap-3 text-left cursor-pointer"
+                  className="tile-3d p-2.5 lg:p-3 flex items-center gap-2 lg:gap-3 text-left cursor-pointer"
                 >
-                  <div className="medallion-3d w-10 h-10 rounded-xl bg-gradient-to-br from-[#CBD5E1] via-[#64748B] to-[#1E293B] flex items-center justify-center shrink-0">
-                    <Settings className="w-5 h-5 text-white" />
+                  <div className="medallion-3d w-9 h-9 lg:w-10 lg:h-10 rounded-xl bg-gradient-to-br from-[#CBD5E1] via-[#64748B] to-[#1E293B] flex items-center justify-center shrink-0">
+                    <Settings className="w-4 h-4 lg:w-5 lg:h-5 text-white" />
                   </div>
                   <div className="min-w-0">
-                    <div className="font-display font-bold text-sm uppercase text-white leading-tight truncate">
+                    <div className="font-display font-bold text-xs lg:text-sm uppercase text-white leading-tight truncate">
                       Settings
                     </div>
-                    <div className="font-mono-num text-[10px] text-slate-300 font-semibold truncate">
+                    <div className="font-mono-num text-[9px] lg:text-[10px] text-slate-300 font-semibold truncate">
                       Options
                     </div>
                   </div>
@@ -786,12 +790,12 @@ export const OverlayMenus: React.FC<OverlayMenusProps> = ({
               </div>
 
               {/* Compact 3D Progress Bar Inside Console */}
-              <div className="pt-1.5 px-1">
-                <div className="flex justify-between text-[10px] font-mono-num font-bold text-slate-300 mb-1">
+              <div className="pt-0.5 lg:pt-1.5 px-1">
+                <div className="flex justify-between text-[9px] lg:text-[10px] font-mono-num font-bold text-slate-300 mb-0.5 lg:mb-1">
                   <span>CAMPAIGN</span>
                   <span className="text-[#FFE07D]">{worldPct}%</span>
                 </div>
-                <div className="game-well h-2 w-full rounded-full overflow-hidden">
+                <div className="game-well h-1.5 lg:h-2 w-full rounded-full overflow-hidden">
                   <div
                     className="h-full rounded-full transition-all duration-500"
                     style={{
@@ -807,7 +811,7 @@ export const OverlayMenus: React.FC<OverlayMenusProps> = ({
         </div>
 
         {/* Clean Bottom Margin */}
-        <div className="relative z-10 flex items-center justify-center lg:justify-start max-w-7xl w-full mx-auto">
+        <div className="landscape-hide-short relative z-10 flex items-center justify-center sm:justify-start max-w-7xl w-full mx-auto shrink-0">
           <div className="text-[11px] font-mono-num font-semibold text-slate-300/90 drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]">
             Hold Left Click or Touch to aim · Release to fire
           </div>
@@ -1783,6 +1787,28 @@ export const OverlayMenus: React.FC<OverlayMenusProps> = ({
                 {adMessage}
               </div>
             )}
+
+            <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-white/10">
+              <button
+                type="button"
+                onClick={() => setLegalDoc('privacy')}
+                className="btn-steel rounded-lg px-3 py-1.5 text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <FileText className="w-3.5 h-3.5 text-[#38BDF8]" /> Privacy Policy
+              </button>
+              <button
+                type="button"
+                onClick={() => setLegalDoc('terms')}
+                className="btn-steel rounded-lg px-3 py-1.5 text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <FileText className="w-3.5 h-3.5 text-[#F5C451]" /> Terms of Service
+              </button>
+              <PWAInstallButton />
+            </div>
+
+            <div className="text-[10px] font-mono-num text-slate-500">
+              Ragdoll Archers 3D · v1.0.0 · Support: arthixcn@gmail.com
+            </div>
           </section>
 
           <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
@@ -1804,6 +1830,60 @@ export const OverlayMenus: React.FC<OverlayMenusProps> = ({
             )}
           </div>
         </div>
+
+        {legalDoc && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={legalDoc === 'privacy' ? 'Privacy Policy' : 'Terms of Service'}>
+            <div className="game-panel clip-game-md w-full max-w-lg max-h-[calc(100dvh-2rem)] flex flex-col overflow-hidden">
+              <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
+                <h3 className="font-display text-base font-bold uppercase text-[#FFE07D]">
+                  {legalDoc === 'privacy' ? 'Privacy Policy' : 'Terms of Service'}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setLegalDoc(null)}
+                  className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center text-slate-300 hover:text-white cursor-pointer"
+                  aria-label="Close"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="p-4 overflow-y-auto game-scroll text-xs text-slate-300 leading-relaxed space-y-2.5">
+                {legalDoc === 'privacy' ? (
+                  <>
+                    <p><strong>Local Save Only:</strong> No account, contacts, camera, microphone, or location data is collected. Progress, nickname, upgrades, and preferences stay in local device storage.</p>
+                    <p><strong>Ads &amp; Consent:</strong> Optional Google AdSense/AdMob ads may run between levels when enabled in production. Where required, ad scripts wait for your consent and can be toggled anytime in Settings.</p>
+                    <p><strong>Data Deletion:</strong> Tap <em>Reset Progress</em> in Settings or uninstall/clear app data to remove all saved progress immediately.</p>
+                    <p><strong>Contact:</strong> arthixcn@gmail.com</p>
+                  </>
+                ) : (
+                  <>
+                    <p><strong>Personal Use:</strong> Ragdoll Archers 3D is provided for personal entertainment as-is. Do not redistribute modified builds or exploit bugs.</p>
+                    <p><strong>Virtual Items:</strong> In-game coins, skulls, weapons, skins, and level unlocks have no real-world cash value and are saved locally on your device.</p>
+                    <p><strong>Third-Party Ads:</strong> The free version may display advertisements between stages or optional rewarded ads.</p>
+                    <p><strong>Contact:</strong> arthixcn@gmail.com</p>
+                  </>
+                )}
+              </div>
+              <div className="px-4 py-3 border-t border-white/10 flex items-center justify-between gap-2 shrink-0">
+                <a
+                  href={legalDoc === 'privacy' ? '/privacy-policy.html' : '/terms-of-service.html'}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[11px] font-mono-num text-[#38BDF8] hover:underline"
+                >
+                  Open Full Page ↗
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setLegalDoc(null)}
+                  className="btn-ember clip-game-sm px-4 py-1.5 text-xs font-display font-bold uppercase cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -1811,23 +1891,23 @@ export const OverlayMenus: React.FC<OverlayMenusProps> = ({
   // ===== PAUSED =====
   if (snap.phase === GamePhase.PAUSED) {
     return (
-      <div className="absolute inset-0 z-20 flex items-center justify-center p-6 backdrop-blur-sm" style={{ background: 'rgba(6, 9, 16, 0.72)' }}>
-        <div className="game-panel clip-game-md panel-enter w-full max-w-xs p-6 flex flex-col items-center gap-3 text-center">
+      <div className="absolute inset-0 z-20 flex items-center justify-center p-3 sm:p-6 backdrop-blur-sm" style={{ background: 'rgba(6, 9, 16, 0.72)' }}>
+        <div className="game-panel clip-game-md panel-enter w-full max-w-xs max-h-[calc(100dvh-1.5rem)] overflow-y-auto game-scroll p-4 sm:p-6 flex flex-col items-center gap-2 sm:gap-3 text-center">
           <div className="text-[10px] tracking-[0.26em] uppercase text-[#38BDF8] font-bold">
             Stage {snap.levelId} · {snap.levelName}
           </div>
-          <h2 className="font-display text-3xl font-bold uppercase text-white">Paused</h2>
+          <h2 className="font-display text-2xl sm:text-3xl font-bold uppercase text-white">Paused</h2>
           <div className="ember-divider w-full my-0.5" />
-          <button type="button" onClick={() => onSetPhase(GamePhase.PLAYING)} className="btn-ember clip-game-sm w-full py-3 font-display font-bold text-sm uppercase tracking-wider cursor-pointer">
+          <button type="button" onClick={() => onSetPhase(GamePhase.PLAYING)} className="btn-ember clip-game-sm w-full py-2.5 sm:py-3 font-display font-bold text-sm uppercase tracking-wider cursor-pointer">
             Resume Battle
           </button>
-          <button type="button" onClick={onRestart} className="btn-steel w-full py-2.5 rounded-xl text-sm font-semibold cursor-pointer">
+          <button type="button" onClick={onRestart} className="btn-steel w-full py-2 sm:py-2.5 rounded-xl text-sm font-semibold cursor-pointer">
             Restart Level
           </button>
-          <button type="button" onClick={() => onSetPhase(GamePhase.LEVEL_SELECT)} className="btn-steel w-full py-2.5 rounded-xl text-sm font-semibold cursor-pointer">
+          <button type="button" onClick={() => onSetPhase(GamePhase.LEVEL_SELECT)} className="btn-steel w-full py-2 sm:py-2.5 rounded-xl text-sm font-semibold cursor-pointer">
             Select Level
           </button>
-          <button type="button" onClick={() => onSetPhase(GamePhase.MENU)} className="w-full py-1.5 text-xs text-slate-400 hover:text-[#FFE07D] cursor-pointer">
+          <button type="button" onClick={() => onSetPhase(GamePhase.MENU)} className="w-full py-1 text-xs text-slate-400 hover:text-[#FFE07D] cursor-pointer">
             Main Menu
           </button>
         </div>
@@ -1845,7 +1925,7 @@ export const OverlayMenus: React.FC<OverlayMenusProps> = ({
 
   return (
     <div
-      className="absolute inset-0 z-20 flex items-center justify-center p-4 sm:p-6 pointer-events-none overflow-hidden backdrop-blur-xs"
+      className="absolute inset-0 z-20 flex items-center justify-center p-2.5 sm:p-4 lg:p-6 pointer-events-none overflow-hidden backdrop-blur-xs"
       style={{
         background: isVictory
           ? 'radial-gradient(circle at 50% 40%, rgba(245,196,81,0.22) 0%, rgba(6,9,16,0.78) 100%)'
@@ -1864,147 +1944,161 @@ export const OverlayMenus: React.FC<OverlayMenusProps> = ({
         </div>
       )}
 
-      <div className={`relative z-10 pointer-events-auto clip-game-md panel-enter w-full max-w-md p-6 sm:p-7 text-center ${isVictory ? 'game-panel' : 'game-panel-crimson'}`}>
-        <div className="text-[11px] tracking-[0.26em] uppercase font-bold mb-1" style={{ color: isVictory ? '#FFE07D' : '#FCA5A5' }}>
-          Stage {snap.levelId} · {snap.levelName}
-        </div>
-        <h2
-          className="font-display text-4xl sm:text-5xl font-bold uppercase flex items-center justify-center gap-2.5"
-          style={{
-            background: isVictory
-              ? 'linear-gradient(180deg, #FFFFFF 0%, #FFE07D 58%, #FF6B2B 100%)'
-              : 'linear-gradient(180deg, #FFFFFF 0%, #FCA5A5 60%, #DC2626 100%)',
-            WebkitBackgroundClip: 'text',
-            WebkitTextFillColor: 'transparent',
-          }}
-        >
-          {isVictory && isFinalLevel && <Trophy className="w-9 h-9 text-[#F5C451]" />}
-          <span>{isVictory ? (isFinalLevel ? 'Champion!' : 'Victory!') : 'Defeated'}</span>
-        </h2>
-
-        {isVictory && isFinalLevel && (
-          <p className="mt-1.5 text-xs text-[#FFE07D] font-semibold">
-            THE ULTIMATE SUPREME GOD HAS FALLEN! All 50 levels across 10 worlds are conquered!
-          </p>
-        )}
-        {isVictory && !snap.isFirstClear && (
-          <p className="mt-1 text-[11px] text-slate-400">Replay clear · Reduced replay coins awarded</p>
-        )}
-        {isVictory && snap.newlyCompletedWorldName && (
-          <div className="mt-3 px-3.5 py-2 rounded-xl border border-[#F5C451]/75 bg-amber-500/20 flex items-center justify-center gap-2 text-xs font-display font-bold uppercase text-[#FFE07D]">
-            <Trophy className="w-4 h-4 text-[#F5C451]" />
-            <span>World Cleared: {snap.newlyCompletedWorldName}!</span>
-          </div>
-        )}
-        {isVictory && snap.newlyUnlockedSkin && (
-          <div className="mt-2 px-3.5 py-1.5 rounded-xl border border-sky-400/60 bg-sky-500/15 flex items-center justify-center gap-2 text-xs font-display font-bold text-sky-200">
-            <Shield className="w-3.5 h-3.5 text-sky-300" />
-            <span>3D Skin Unlocked: {getSkinSpec(snap.newlyUnlockedSkin).name}</span>
-          </div>
-        )}
-
-        {isVictory && (
-          <div className="flex items-center justify-center gap-3 my-4">
-            {[1, 2, 3].map((s) => (
-              <Star
-                key={s}
-                className={`w-11 h-11 ${
-                  snap.starsEarned >= s
-                    ? 'text-[#F5C451] fill-[#FFE07D] drop-shadow-[0_0_16px_rgba(245,196,81,0.75)]'
-                    : 'text-slate-700'
-                }`}
-              />
-            ))}
-          </div>
-        )}
-
-        {isVictory && snap.newlyUnlockedTitle && (
-          <div className="mb-3 px-3.5 py-2 rounded-xl border border-[#F5C451]/60 bg-amber-500/15 flex items-center justify-center gap-2 text-xs font-display font-bold uppercase text-[#FFE07D]">
-            <Crown className="w-4 h-4 text-[#F5C451]" />
-            <span>Title: {snap.newlyUnlockedTitle}</span>
-          </div>
-        )}
-
-        {isVictory && snap.newlyUnlockedArrows.length > 0 && (
-          <div className="mb-4 px-3.5 py-2.5 rounded-xl border border-sky-400/45 bg-sky-500/12 flex flex-col items-center gap-1.5 text-xs text-white font-semibold">
-            <div className="text-[10px] uppercase tracking-widest text-sky-300">
-              {snap.newlyUnlockedArrows.length > 1 ? 'Arsenal Unlocked' : 'New Weapon Unlocked'}
+      {/* Wide 2-column 16:9 landscape layout so title, stars, unlocks, stats, and buttons all fit with zero clipping */}
+      <div
+        className={`relative z-10 pointer-events-auto clip-game-md panel-enter w-full max-w-md sm:max-w-3xl lg:max-w-4xl max-h-[calc(100dvh-1rem)] overflow-y-auto game-scroll p-4 sm:p-5 lg:p-6 text-center ${
+          isVictory ? 'game-panel' : 'game-panel-crimson'
+        }`}
+      >
+        <div className="grid grid-cols-1 sm:grid-cols-12 items-center gap-3 sm:gap-5">
+          {/* LEFT: Title, Stars & Unlocks */}
+          <div className="sm:col-span-5 flex flex-col items-center justify-center sm:border-r sm:border-white/10 sm:pr-4">
+            <div className="text-[10px] lg:text-[11px] tracking-[0.24em] uppercase font-bold mb-0.5" style={{ color: isVictory ? '#FFE07D' : '#FCA5A5' }}>
+              Stage {snap.levelId} · {snap.levelName}
             </div>
-            <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
-              {snap.newlyUnlockedArrows.map((arrowType) => (
-                <span key={arrowType} className="inline-flex items-center gap-1.5">
-                  {renderArrowGlyph(arrowType)}
-                  <span>{ARROW_SPECS[arrowType].label} (+6)</span>
-                </span>
-              ))}
-            </div>
-          </div>
-        )}
+            <h2
+              className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold uppercase flex items-center justify-center gap-2 leading-none"
+              style={{
+                background: isVictory
+                  ? 'linear-gradient(180deg, #FFFFFF 0%, #FFE07D 58%, #FF6B2B 100%)'
+                  : 'linear-gradient(180deg, #FFFFFF 0%, #FCA5A5 60%, #DC2626 100%)',
+                WebkitBackgroundClip: 'text',
+                WebkitTextFillColor: 'transparent',
+              }}
+            >
+              {isVictory && isFinalLevel && <Trophy className="w-7 h-7 lg:w-9 lg:h-9 text-[#F5C451]" />}
+              <span>{isVictory ? (isFinalLevel ? 'Champion!' : 'Victory!') : 'Defeated'}</span>
+            </h2>
 
-        <div className="game-well grid grid-cols-3 sm:grid-cols-5 gap-2 my-4 p-3 rounded-xl text-xs">
-          <div><div className="text-[10px] uppercase text-slate-400">Score</div><div className="font-mono-num text-sm font-bold text-white mt-0.5">{snap.score}</div></div>
-          <div><div className="text-[10px] uppercase text-slate-400">Coins</div><div className="font-mono-num text-sm font-bold text-[#FFE07D] mt-0.5">+{snap.levelCoinsEarned}</div></div>
-          <div><div className="text-[10px] uppercase text-slate-400">Skulls</div><div className="font-mono-num text-sm font-bold text-rose-300 mt-0.5">+{snap.levelSkullsEarned}</div></div>
-          <div><div className="text-[10px] uppercase text-slate-400">Heads</div><div className="font-mono-num text-sm font-bold text-white mt-0.5">{snap.headshots}</div></div>
-          <div><div className="text-[10px] uppercase text-slate-400">Acc</div><div className="font-mono-num text-sm font-bold text-[#38BDF8] mt-0.5">{accuracy}%</div></div>
-        </div>
+            {isVictory && isFinalLevel && (
+              <p className="mt-1.5 text-[11px] text-[#FFE07D] font-semibold">
+                All 50 levels across 10 worlds are conquered!
+              </p>
+            )}
+            {isVictory && !snap.isFirstClear && (
+              <p className="mt-1 text-[10px] text-slate-400">Replay clear · Reduced replay coins</p>
+            )}
 
-        {isVictory && (
-          <div className="mb-3.5">
-            {snap.victoryDoubleClaimed ? (
-              <div className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/55 text-emerald-300 font-mono-num text-[11px] font-bold">
-                <Check className="w-3.5 h-3.5" />
-                <span>2× Reward Claimed</span>
+            {isVictory && (
+              <div className="flex items-center justify-center gap-2.5 my-2.5 sm:my-3">
+                {[1, 2, 3].map((s) => (
+                  <Star
+                    key={s}
+                    className={`w-8 h-8 sm:w-9 sm:h-9 lg:w-11 lg:h-11 ${
+                      snap.starsEarned >= s
+                        ? 'text-[#F5C451] fill-[#FFE07D] drop-shadow-[0_0_16px_rgba(245,196,81,0.75)]'
+                        : 'text-slate-700'
+                    }`}
+                  />
+                ))}
               </div>
-            ) : (
+            )}
+
+            <div className="w-full flex flex-col gap-1.5 mt-1">
+              {isVictory && snap.newlyCompletedWorldName && (
+                <div className="px-2.5 py-1.5 rounded-lg border border-[#F5C451]/75 bg-amber-500/20 flex items-center justify-center gap-1.5 text-[11px] font-display font-bold uppercase text-[#FFE07D]">
+                  <Trophy className="w-3.5 h-3.5 text-[#F5C451] shrink-0" />
+                  <span className="truncate">World Cleared: {snap.newlyCompletedWorldName}!</span>
+                </div>
+              )}
+              {isVictory && snap.newlyUnlockedTitle && (
+                <div className="px-2.5 py-1 rounded-lg border border-[#F5C451]/60 bg-amber-500/15 flex items-center justify-center gap-1.5 text-[11px] font-display font-bold uppercase text-[#FFE07D]">
+                  <Crown className="w-3.5 h-3.5 text-[#F5C451] shrink-0" />
+                  <span className="truncate">Title: {snap.newlyUnlockedTitle}</span>
+                </div>
+              )}
+              {isVictory && snap.newlyUnlockedSkin && (
+                <div className="px-2.5 py-1 rounded-lg border border-sky-400/60 bg-sky-500/15 flex items-center justify-center gap-1.5 text-[11px] font-display font-bold text-sky-200">
+                  <Shield className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+                  <span className="truncate">Skin: {getSkinSpec(snap.newlyUnlockedSkin).name}</span>
+                </div>
+              )}
+              {isVictory && snap.newlyUnlockedArrows.length > 0 && (
+                <div className="px-2.5 py-1.5 rounded-lg border border-sky-400/45 bg-sky-500/12 flex flex-col items-center gap-1 text-[11px] text-white font-semibold">
+                  <div className="text-[9px] uppercase tracking-widest text-sky-300">
+                    {snap.newlyUnlockedArrows.length > 1 ? 'Arsenal Unlocked' : 'New Weapon Unlocked'}
+                  </div>
+                  <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-0.5">
+                    {snap.newlyUnlockedArrows.map((arrowType) => (
+                      <span key={arrowType} className="inline-flex items-center gap-1">
+                        {renderArrowGlyph(arrowType)}
+                        <span>{ARROW_SPECS[arrowType].label} (+6)</span>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* RIGHT: Stats, Ad Reward, Action Buttons & Collapsible Banner */}
+          <div className="sm:col-span-7 flex flex-col gap-2.5 lg:gap-3.5">
+            <div className="game-well grid grid-cols-5 gap-1.5 sm:gap-2 p-2.5 sm:p-3 rounded-xl text-xs">
+              <div><div className="text-[9px] sm:text-[10px] uppercase text-slate-400">Score</div><div className="font-mono-num text-xs sm:text-sm font-bold text-white mt-0.5">{snap.score}</div></div>
+              <div><div className="text-[9px] sm:text-[10px] uppercase text-slate-400">Coins</div><div className="font-mono-num text-xs sm:text-sm font-bold text-[#FFE07D] mt-0.5">+{snap.levelCoinsEarned}</div></div>
+              <div><div className="text-[9px] sm:text-[10px] uppercase text-slate-400">Skulls</div><div className="font-mono-num text-xs sm:text-sm font-bold text-rose-300 mt-0.5">+{snap.levelSkullsEarned}</div></div>
+              <div><div className="text-[9px] sm:text-[10px] uppercase text-slate-400">Heads</div><div className="font-mono-num text-xs sm:text-sm font-bold text-white mt-0.5">{snap.headshots}</div></div>
+              <div><div className="text-[9px] sm:text-[10px] uppercase text-slate-400">Acc</div><div className="font-mono-num text-xs sm:text-sm font-bold text-[#38BDF8] mt-0.5">{accuracy}%</div></div>
+            </div>
+
+            {isVictory && (
+              <div>
+                {snap.victoryDoubleClaimed ? (
+                  <div className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/55 text-emerald-300 font-mono-num text-[11px] font-bold">
+                    <Check className="w-3.5 h-3.5" />
+                    <span>2× Reward Claimed</span>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={onWatchDoubleVictoryAd}
+                    className="w-full py-2 sm:py-2.5 px-3 rounded-xl border border-[#F5C451]/80 bg-gradient-to-r from-amber-500/25 via-yellow-500/20 to-orange-500/25 hover:from-amber-500/35 hover:to-orange-500/35 text-[#FFE07D] font-display font-bold text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(245,196,81,0.22)] cursor-pointer transition-all"
+                  >
+                    <Video className="w-4 h-4 text-[#FFE07D] shrink-0" />
+                    <span className="truncate">
+                      Watch Ad · 2× Loot (+{Math.max(50, snap.levelCoinsEarned)}g · +{Math.max(1, snap.levelSkullsEarned)}S)
+                    </span>
+                  </button>
+                )}
+              </div>
+            )}
+
+            {!isVictory && !snap.reviveUsedThisLevel && (
+              <div>
+                <button
+                  type="button"
+                  onClick={onWatchReviveAd}
+                  className="w-full py-2 sm:py-2.5 px-3 rounded-xl border border-sky-400/80 bg-gradient-to-r from-sky-500/25 via-cyan-500/20 to-emerald-500/25 hover:from-sky-500/35 hover:to-emerald-500/35 text-sky-100 font-display font-bold text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2 shadow-[0_0_22px_rgba(56,189,248,0.28)] cursor-pointer transition-all"
+                >
+                  <Video className="w-4 h-4 text-[#38BDF8] shrink-0" />
+                  <span>Watch Ad · Free Revive + Shield</span>
+                </button>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {isVictory && !isFinalLevel && (
+                <button type="button" onClick={onNextLevel} className="btn-ember clip-game-sm px-5 py-2 sm:py-2.5 font-display font-bold text-xs sm:text-sm uppercase flex items-center gap-1.5 cursor-pointer">
+                  <span>Next Level</span>
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              )}
               <button
                 type="button"
-                onClick={onWatchDoubleVictoryAd}
-                className="w-full py-2.5 px-4 rounded-xl border border-[#F5C451]/80 bg-gradient-to-r from-amber-500/25 via-yellow-500/20 to-orange-500/25 hover:from-amber-500/35 hover:to-orange-500/35 text-[#FFE07D] font-display font-bold text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(245,196,81,0.22)] cursor-pointer transition-all"
+                onClick={onRestart}
+                className={`${!isVictory ? 'btn-ember clip-game-sm font-display font-bold uppercase' : 'btn-arcane rounded-xl font-bold'} px-4 sm:px-5 py-2 sm:py-2.5 text-xs sm:text-sm flex items-center gap-1.5 cursor-pointer`}
               >
-                <Video className="w-4 h-4 text-[#FFE07D]" />
-                <span>
-                  Watch Ad · 2× Loot (+{Math.max(50, snap.levelCoinsEarned)}g · +{Math.max(1, snap.levelSkullsEarned)}S)
-                </span>
+                <RotateCcw className="w-4 h-4" />
+                <span>{isVictory ? 'Replay' : 'Retry'}</span>
               </button>
-            )}
-          </div>
-        )}
+              <button type="button" onClick={() => onSetPhase(GamePhase.MENU)} className="btn-steel rounded-xl px-4 sm:px-5 py-2 sm:py-2.5 text-xs sm:text-sm font-semibold cursor-pointer">
+                Menu
+              </button>
+            </div>
 
-        {!isVictory && !snap.reviveUsedThisLevel && (
-          <div className="mb-3.5">
-            <button
-              type="button"
-              onClick={onWatchReviveAd}
-              className="w-full py-2.5 px-4 rounded-xl border border-sky-400/80 bg-gradient-to-r from-sky-500/25 via-cyan-500/20 to-emerald-500/25 hover:from-sky-500/35 hover:to-emerald-500/35 text-sky-100 font-display font-bold text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2 shadow-[0_0_22px_rgba(56,189,248,0.28)] cursor-pointer transition-all"
-            >
-              <Video className="w-4 h-4 text-[#38BDF8]" />
-              <span>Watch Ad · Free Revive + Shield</span>
-            </button>
+            <GoogleAdBanner showTestPlaceholder />
           </div>
-        )}
-
-        <div className="flex flex-wrap items-center justify-center gap-2.5">
-          {isVictory && !isFinalLevel && (
-            <button type="button" onClick={onNextLevel} className="btn-ember clip-game-sm px-6 py-2.5 font-display font-bold text-sm uppercase flex items-center gap-1.5 cursor-pointer">
-              <span>Next Level</span>
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={onRestart}
-            className={`${!isVictory ? 'btn-ember clip-game-sm font-display font-bold uppercase' : 'btn-arcane rounded-xl font-bold'} px-5 py-2.5 text-sm flex items-center gap-1.5 cursor-pointer`}
-          >
-            <RotateCcw className="w-4 h-4" />
-            <span>{isVictory ? 'Replay' : 'Retry'}</span>
-          </button>
-          <button type="button" onClick={() => onSetPhase(GamePhase.MENU)} className="btn-steel rounded-xl px-5 py-2.5 text-sm font-semibold cursor-pointer">
-            Menu
-          </button>
         </div>
-
-        <GoogleAdBanner className="mt-4" showTestPlaceholder />
       </div>
     </div>
   );
