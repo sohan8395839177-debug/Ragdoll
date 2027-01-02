@@ -25,6 +25,24 @@ export enum ArrowType {
   SHADOW = 'shadow',
   COSMIC = 'cosmic',
   GOD = 'god',
+  SNIPER = 'sniper',
+  ROCKET = 'rocket',
+  ACID = 'acid',
+  THUNDER = 'thunder',
+  GOLDEN_DRAGON = 'golden_dragon',
+  PLASMA = 'plasma',
+  HELLFIRE = 'hellfire',
+  CURSED = 'cursed',
+  DIVINE_LASER = 'divine_laser',
+  ULTIMATE_DRAGON = 'ultimate_dragon',
+  WIND_BLADE = 'wind_blade',
+  MAGMA = 'magma',
+  GLACIER = 'glacier',
+  SOUL_REAPER = 'soul_reaper',
+  SANDSTORM = 'sandstorm',
+  AQUA_TRIDENT = 'aqua_trident',
+  BLACK_HOLE = 'black_hole',
+  INFINITY_GOD = 'infinity_god',
 }
 
 export type PlayerSkinId =
@@ -34,7 +52,8 @@ export type PlayerSkinId =
   | 'cyber_sentinel'
   | 'dark_god'
   | 'cosmic_ranger'
-  | 'supreme_gold';
+  | 'supreme_gold'
+  | 'god_emperor';
 
 export type AppleType = 'red' | 'green' | 'golden';
 export type BattleEnergyType = 'diamond' | 'fire_bomb' | 'stone' | 'rain';
@@ -111,7 +130,17 @@ export type BiomeType =
   | 'immortal_kingdom'
   | 'dragon_god_realm'
   | 'infinite_darkness'
-  | 'final_apocalypse';
+  | 'final_apocalypse'
+  | 'sky_kingdom_war'
+  | 'volcano_doom'
+  | 'frozen_death'
+  | 'cyberpunk_city'
+  | 'haunted_shadow'
+  | 'desert_apocalypse'
+  | 'underwater_atlantis'
+  | 'space_invasion'
+  | 'multiverse_chaos'
+  | 'ultimate_god_apocalypse';
 
 export type BossVariant =
   | 'frost_warlord'
@@ -153,7 +182,37 @@ export type BossVariant =
   | 'immortal_king'
   | 'dragon_god'
   | 'dark_god_emperor'
-  | 'supreme_god';
+  | 'supreme_god'
+  | 'shadow_captain'
+  | 'fire_dragon_archer'
+  | 'ice_warrior_king'
+  | 'sniper_commander'
+  | 'giant_robot_archer'
+  | 'dark_knight_commander'
+  | 'three_headed_monster'
+  | 'arena_destroyer'
+  | 'ultimate_war_commander'
+  | 'dark_dragon_king'
+  | 'ultra_shadow_commander'
+  | 'thunder_god_warrior'
+  | 'inferno_demon_king'
+  | 'cyber_titan'
+  | 'immortal_warrior_king'
+  | 'colossal_titan_monster'
+  | 'invisible_death_assassin'
+  | 'five_kingdoms_supreme_king'
+  | 'destroyer_god_ultra'
+  | 'immortal_dark_dragon_god'
+  | 'sky_king_emperor'
+  | 'inferno_volcano_titan'
+  | 'frost_dragon_king'
+  | 'mecha_destruction_overlord'
+  | 'immortal_shadow_demon'
+  | 'ancient_desert_god'
+  | 'atlantis_sea_destroyer'
+  | 'galaxy_invasion_commander'
+  | 'multiverse_destroyer_god'
+  | 'infinity_dark_god_emperor';
 
 export interface PlatformDef {
   x: number;
@@ -189,6 +248,7 @@ export interface TrapDef {
   speed: number;
   radius: number;
   phase?: number;
+  kind?: 'blade' | 'fire_orb' | 'spike' | 'electric' | 'laser' | 'dark_magic';
 }
 
 export interface EnemySpawnDef {
@@ -209,6 +269,15 @@ export interface EnemySpawnDef {
   accentColorOverride?: number;
   capeColorOverride?: number;
   eyeColorOverride?: number;
+  isFlying?: boolean;
+  hasShield?: boolean;
+  fireStyle?: 'standard' | 'sniper' | 'burst' | 'heavy_lob';
+  role?: 'standard' | 'healer' | 'protector' | 'sniper' | 'rusher' | 'assassin';
+  fireResist?: boolean;
+  canRegen?: boolean;
+  canBlock?: boolean;
+  canStealth?: boolean;
+  canTeleport?: boolean;
 }
 
 export interface WaveDef {
@@ -264,6 +333,10 @@ export interface LevelDef {
   hasFallingHazards?: boolean;
   hasLightningStorm?: boolean;
   explosiveBoulders?: boolean;
+  windForce?: number;
+  gravityScale?: number;
+  risingLava?: boolean;
+  weatherOverlay?: 'snowstorm' | 'sandstorm' | 'underwater' | 'multiverse';
   ambientParticles?: 'leaves' | 'snow' | 'embers' | 'dust' | 'sparks';
 }
 
@@ -335,6 +408,8 @@ export interface EnemyHealthTag {
   poisoned: boolean;
   shocked: boolean;
   shielded?: boolean;
+  stealthed?: boolean;
+  role?: 'standard' | 'healer' | 'protector' | 'sniper' | 'rusher' | 'assassin';
 }
 
 export interface BossHudEntry {
@@ -425,6 +500,10 @@ export interface GameSnapshot {
   slowMoActive: boolean;
   diamondShieldTimer: number;
   rainStormTimer: number;
+  ultimateCharge: number;
+  windForce?: number;
+  gravityScale?: number;
+  weatherOverlay?: 'snowstorm' | 'sandstorm' | 'underwater' | 'multiverse';
   floatingDamages: FloatingDamage[];
   enemyTags: EnemyHealthTag[];
   saveData: SaveData;

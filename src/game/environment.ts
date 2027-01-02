@@ -343,25 +343,135 @@ export function buildArenaEnvironment(level: LevelDef, tex: ProceduralTextureSet
     }
   }
 
-  // 2c. Moving spiked temple traps (Ancient Temple)
+  // 2c. Moving arena traps (rotating blades, fire orbs, and spike hazards)
   if (level.traps) {
     const bronzeMat = new THREE.MeshStandardMaterial({ color: 0xb88635, roughness: 0.32, metalness: 0.82 });
     const spikeMat = new THREE.MeshStandardMaterial({ color: 0x3b3532, roughness: 0.28, metalness: 0.88 });
+    const fireCoreMat = new THREE.MeshStandardMaterial({
+      color: 0xff5a1f,
+      emissive: 0xff4500,
+      emissiveIntensity: 1.65,
+      roughness: 0.22,
+      metalness: 0.15,
+    });
+    const fireRingMat = new THREE.MeshStandardMaterial({
+      color: 0xffd166,
+      emissive: 0xff8c1a,
+      emissiveIntensity: 1.2,
+      roughness: 0.25,
+      metalness: 0.35,
+    });
+    const bladeSteelMat = new THREE.MeshStandardMaterial({ color: 0xd4dbe4, roughness: 0.22, metalness: 0.92 });
+    const spikeIronMat = new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.32, metalness: 0.88 });
     for (const tDef of level.traps) {
       const tg = new THREE.Group();
       tg.position.set(tDef.x, tDef.y, 0);
+      const kind = tDef.kind ?? 'blade';
 
-      const core = new THREE.Mesh(new THREE.DodecahedronGeometry(tDef.radius * 0.72, 0), bronzeMat);
-      core.castShadow = true;
-      tg.add(core);
+      if (kind === 'fire_orb') {
+        const core = new THREE.Mesh(new THREE.IcosahedronGeometry(tDef.radius * 0.72, 1), fireCoreMat);
+        core.castShadow = true;
+        tg.add(core);
 
-      // Radial blades/spikes
-      for (let k = 0; k < 8; k++) {
-        const ang = (k * Math.PI * 2) / 8;
-        const blade = new THREE.Mesh(new THREE.ConeGeometry(0.2, tDef.radius * 0.78, 4), spikeMat);
-        blade.position.set(Math.cos(ang) * tDef.radius * 0.7, Math.sin(ang) * tDef.radius * 0.7, 0);
-        blade.rotation.z = ang - Math.PI / 2;
-        tg.add(blade);
+        const halo = new THREE.Mesh(new THREE.TorusGeometry(tDef.radius * 0.95, 0.09, 8, 24), fireRingMat);
+        tg.add(halo);
+
+        for (let k = 0; k < 6; k++) {
+          const ang = (k * Math.PI * 2) / 6;
+          const flare = new THREE.Mesh(new THREE.ConeGeometry(0.16, tDef.radius * 0.65, 5), fireRingMat);
+          flare.position.set(Math.cos(ang) * tDef.radius * 0.75, Math.sin(ang) * tDef.radius * 0.75, 0);
+          flare.rotation.z = ang - Math.PI / 2;
+          tg.add(flare);
+        }
+      } else if (kind === 'spike') {
+        const core = new THREE.Mesh(new THREE.OctahedronGeometry(tDef.radius * 0.68, 0), spikeIronMat);
+        core.castShadow = true;
+        tg.add(core);
+
+        for (let k = 0; k < 10; k++) {
+          const ang = (k * Math.PI * 2) / 10;
+          const barb = new THREE.Mesh(new THREE.ConeGeometry(0.14, tDef.radius * 0.88, 4), spikeMat);
+          barb.position.set(Math.cos(ang) * tDef.radius * 0.62, Math.sin(ang) * tDef.radius * 0.62, 0);
+          barb.rotation.z = ang - Math.PI / 2;
+          tg.add(barb);
+        }
+      } else if (kind === 'electric') {
+        const elecCoreMat = new THREE.MeshStandardMaterial({
+          color: 0x38bdf8,
+          emissive: 0x22d3ee,
+          emissiveIntensity: 1.9,
+          roughness: 0.14,
+          metalness: 0.35,
+        });
+        const elecRingMat = new THREE.MeshStandardMaterial({
+          color: 0xfef08a,
+          emissive: 0xfde047,
+          emissiveIntensity: 1.4,
+          roughness: 0.2,
+          metalness: 0.5,
+        });
+        const core = new THREE.Mesh(new THREE.OctahedronGeometry(tDef.radius * 0.65, 1), elecCoreMat);
+        tg.add(core);
+        const r1 = new THREE.Mesh(new THREE.TorusGeometry(tDef.radius * 0.96, 0.075, 8, 22), elecRingMat);
+        tg.add(r1);
+        const r2 = new THREE.Mesh(new THREE.TorusGeometry(tDef.radius * 0.88, 0.06, 6, 18), elecCoreMat);
+        r2.rotation.x = Math.PI / 2;
+        tg.add(r2);
+      } else if (kind === 'laser') {
+        const laserCoreMat = new THREE.MeshStandardMaterial({
+          color: 0xff1744,
+          emissive: 0xff1744,
+          emissiveIntensity: 2.3,
+          roughness: 0.1,
+          metalness: 0.6,
+        });
+        const emitterMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.3, metalness: 0.85 });
+        const hub = new THREE.Mesh(new THREE.CylinderGeometry(tDef.radius * 0.45, tDef.radius * 0.45, tDef.radius * 0.6, 8), emitterMat);
+        hub.rotation.z = Math.PI / 2;
+        tg.add(hub);
+        const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, tDef.radius * 2.5, 8), laserCoreMat);
+        beam.rotation.z = Math.PI / 2;
+        tg.add(beam);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(tDef.radius * 0.86, 0.065, 6, 18), laserCoreMat);
+        tg.add(ring);
+      } else if (kind === 'dark_magic') {
+        const darkCoreMat = new THREE.MeshStandardMaterial({
+          color: 0xa855f7,
+          emissive: 0x7e22ce,
+          emissiveIntensity: 2.1,
+          roughness: 0.15,
+          metalness: 0.5,
+        });
+        const runeRingMat = new THREE.MeshStandardMaterial({
+          color: 0xe879f9,
+          emissive: 0xc026d3,
+          emissiveIntensity: 1.6,
+          roughness: 0.2,
+          metalness: 0.7,
+        });
+        const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(tDef.radius * 0.56, 0), darkCoreMat);
+        tg.add(orb);
+        const r1 = new THREE.Mesh(new THREE.TorusGeometry(tDef.radius * 0.96, 0.065, 6, 6), runeRingMat);
+        tg.add(r1);
+        const r2 = new THREE.Mesh(new THREE.TorusGeometry(tDef.radius * 0.78, 0.05, 6, 6), runeRingMat);
+        r2.rotation.z = Math.PI / 6;
+        tg.add(r2);
+      } else {
+        const core = new THREE.Mesh(new THREE.DodecahedronGeometry(tDef.radius * 0.66, 0), bronzeMat);
+        core.castShadow = true;
+        tg.add(core);
+
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(tDef.radius * 0.62, 0.08, 6, 18), bladeSteelMat);
+        tg.add(ring);
+
+        // Radial saw blades
+        for (let k = 0; k < 8; k++) {
+          const ang = (k * Math.PI * 2) / 8;
+          const blade = new THREE.Mesh(new THREE.ConeGeometry(0.22, tDef.radius * 0.86, 4), bladeSteelMat);
+          blade.position.set(Math.cos(ang) * tDef.radius * 0.68, Math.sin(ang) * tDef.radius * 0.68, 0);
+          blade.rotation.z = ang - Math.PI / 2;
+          tg.add(blade);
+        }
       }
 
       trapGroups.push(tg);
@@ -398,6 +508,16 @@ export function buildArenaEnvironment(level: LevelDef, tex: ProceduralTextureSet
     dragon_god_realm: 0x451a03,
     infinite_darkness: 0x0b0f1f,
     final_apocalypse: 0x2a1408,
+    sky_kingdom_war: 0xe0f7ff,
+    volcano_doom: 0x450a0a,
+    frozen_death: 0xdcf2ff,
+    cyberpunk_city: 0x160b2e,
+    haunted_shadow: 0x140d21,
+    desert_apocalypse: 0xe3b87a,
+    underwater_atlantis: 0x0f5c6e,
+    space_invasion: 0x0b1029,
+    multiverse_chaos: 0x2d0e4f,
+    ultimate_god_apocalypse: 0x3b0816,
   };
   const cloudColor =
     expansionCloudColors[level.biome] ??
@@ -463,6 +583,16 @@ export function buildArenaEnvironment(level: LevelDef, tex: ProceduralTextureSet
     dragon_god_realm: 0x301202,
     infinite_darkness: 0x070a14,
     final_apocalypse: 0x1f1106,
+    sky_kingdom_war: 0x5c8fb8,
+    volcano_doom: 0x290707,
+    frozen_death: 0xb6dcf2,
+    cyberpunk_city: 0x0a0d1c,
+    haunted_shadow: 0x0d0914,
+    desert_apocalypse: 0xb07438,
+    underwater_atlantis: 0x063547,
+    space_invasion: 0x070918,
+    multiverse_chaos: 0x1a0833,
+    ultimate_god_apocalypse: 0x1a040a,
   };
   const hillColor =
     expansionHillColors[level.biome] ??
@@ -1363,6 +1493,234 @@ export function buildArenaEnvironment(level: LevelDef, tex: ProceduralTextureSet
       br.group.position.set(bx, 1.0, -2.0);
       group.add(br.group);
       flickerLights.push({ light: br.light, base: isFinal ? 11 : 8.5, phase: bx * 0.4 });
+    }
+  } else if (level.biome === 'sky_kingdom_war') {
+    // LEVEL 71: Floating Sky Islands & Flying Castles
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.72 });
+    const spireMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x38bdf8, emissiveIntensity: 0.65, roughness: 0.28, metalness: 0.4 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.28, metalness: 0.85 });
+    for (let i = 0; i < 6; i++) {
+      const island = new THREE.Group();
+      const base = new THREE.Mesh(new THREE.ConeGeometry(3.2, 6.2, 7), stoneMat);
+      base.rotation.x = Math.PI;
+      island.add(base);
+      const keep = new THREE.Mesh(new THREE.BoxGeometry(2.4, 3.6 + (i % 2) * 1.8, 2.4), stoneMat);
+      keep.position.y = 4.2;
+      island.add(keep);
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(1.9, 2.6, 4), spireMat);
+      roof.position.y = 7.2 + (i % 2) * 0.9;
+      roof.rotation.y = Math.PI / 4;
+      island.add(roof);
+      const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), goldMat);
+      tip.position.y = 8.9 + (i % 2) * 0.9;
+      island.add(tip);
+      island.position.set(-22 + i * 9.5, 1.5 + (i % 3) * 2.8, -16 - (i % 2) * 8);
+      group.add(island);
+      floatingRocks.push({ mesh: island, baseY: island.position.y, phase: i * 1.1, speed: 0.7 + (i % 2) * 0.35 });
+    }
+  } else if (level.biome === 'volcano_doom') {
+    // LEVEL 72: Giant Active Volcano & Lava Fortress
+    const rockMat = new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.92, flatShading: true });
+    const magmaMat = new THREE.MeshStandardMaterial({ color: 0xff4500, emissive: 0xff4500, emissiveIntensity: 1.9, roughness: 0.3 });
+    const volcano = new THREE.Mesh(new THREE.ConeGeometry(19, 26, 9), rockMat);
+    volcano.position.set(4, 3, -34);
+    group.add(volcano);
+    const craterGlow = new THREE.Mesh(new THREE.CylinderGeometry(3.8, 2.6, 1.4, 9), magmaMat);
+    craterGlow.position.set(4, 15.6, -34);
+    group.add(craterGlow);
+    for (let i = 0; i < 6; i++) {
+      const spire = new THREE.Mesh(new THREE.BoxGeometry(2.6, 9 + (i % 3) * 4, 2.6), rockMat);
+      spire.position.set(-20 + i * 8.5, -1, -15 - (i % 2) * 5);
+      group.add(spire);
+      const vein = new THREE.Mesh(new THREE.BoxGeometry(0.45, 7 + (i % 3) * 3, 2.75), magmaMat);
+      vein.position.set(-20 + i * 8.5, -1, -15 - (i % 2) * 5);
+      group.add(vein);
+    }
+    for (const bx of [-12, 2, 16]) {
+      const br = makeBrazier(0xff4500);
+      br.group.position.set(bx, 0.8, -2.0);
+      group.add(br.group);
+      flickerLights.push({ light: br.light, base: 10.5, phase: bx });
+    }
+  } else if (level.biome === 'frozen_death') {
+    // LEVEL 73: Frozen Mountain, Ice Castle & Snow Battlefield
+    const iceMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, emissive: 0x0ea5e9, emissiveIntensity: 0.35, roughness: 0.16, metalness: 0.25 });
+    const snowMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.82 });
+    const fortress = new THREE.Mesh(new THREE.BoxGeometry(10, 14, 5), iceMat);
+    fortress.position.set(14, 4, -22);
+    group.add(fortress);
+    for (let i = 0; i < 7; i++) {
+      const peak = new THREE.Mesh(new THREE.ConeGeometry(4.2, 15 + (i % 3) * 5, 5), i % 2 === 0 ? snowMat : iceMat);
+      peak.position.set(-24 + i * 8.5, 2, -24 - (i % 2) * 10);
+      group.add(peak);
+    }
+    for (let i = 0; i < 5; i++) {
+      const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(1.15, 0), iceMat);
+      crystal.position.set(-16 + i * 8.5, 6.5 + (i % 2) * 2, -9);
+      group.add(crystal);
+      floatingRocks.push({ mesh: crystal, baseY: crystal.position.y, phase: i * 1.4, speed: 1.0 });
+    }
+  } else if (level.biome === 'cyberpunk_city') {
+    // LEVEL 74: Futuristic Neon City & Robot Factories
+    const hullMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35, metalness: 0.85 });
+    const pinkNeon = new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0xf43f5e, emissiveIntensity: 2.1, roughness: 0.1 });
+    const cyanNeon = new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x22d3ee, emissiveIntensity: 2.1, roughness: 0.1 });
+    for (let i = 0; i < 10; i++) {
+      const h = 14 + (i % 4) * 5.5;
+      const tower = new THREE.Mesh(new THREE.BoxGeometry(3.8, h, 3.8), hullMat);
+      tower.position.set(-26 + i * 6.2, h * 0.5 - 10, -18 - (i % 3) * 6);
+      group.add(tower);
+      for (let r = 0; r < 3; r++) {
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(3.95, 0.28, 3.95), (i + r) % 2 === 0 ? cyanNeon : pinkNeon);
+        strip.position.set(tower.position.x, -3 + r * 4.6, tower.position.z);
+        group.add(strip);
+      }
+    }
+    const grid = new THREE.GridHelper(160, 36, 0x22d3ee, 0xf43f5e);
+    grid.position.set(0, -10.2, -10);
+    group.add(grid);
+  } else if (level.biome === 'haunted_shadow') {
+    // LEVEL 75: Haunted Castle, Dark Forest & Dungeon
+    const darkStone = new THREE.MeshStandardMaterial({ color: 0x1e1b2e, roughness: 0.88 });
+    const violetGlow = new THREE.MeshStandardMaterial({ color: 0xc026d3, emissive: 0xa855f7, emissiveIntensity: 1.9, roughness: 0.2 });
+    const moon = new THREE.Mesh(new THREE.SphereGeometry(4.6, 18, 14), new THREE.MeshBasicMaterial({ color: 0xe9d5ff }));
+    moon.position.set(16, 15, -42);
+    group.add(moon);
+    for (let i = 0; i < 6; i++) {
+      const turret = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.8, 12 + (i % 3) * 3.5, 6), darkStone);
+      turret.position.set(-20 + i * 8.2, -1, -18 - (i % 2) * 4);
+      group.add(turret);
+      const win = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.8, 0.3), violetGlow);
+      win.position.set(turret.position.x, 3.2, turret.position.z + 1.5);
+      group.add(win);
+    }
+    for (const bx of [-12, 4, 16]) {
+      const br = makeBrazier(0xa855f7);
+      br.group.position.set(bx, 1.0, -2.0);
+      group.add(br.group);
+      flickerLights.push({ light: br.light, base: 8.5, phase: bx });
+    }
+  } else if (level.biome === 'desert_apocalypse') {
+    // LEVEL 76: Giant Desert, Ancient Pyramid & Sandstorm Arena
+    const sandMat = new THREE.MeshStandardMaterial({ color: 0xd99b52, roughness: 0.9 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xd97706, emissiveIntensity: 0.65, roughness: 0.28, metalness: 0.85 });
+    for (const [px, ps, pz] of [[-12, 12, -30], [8, 18, -36], [26, 11, -28]]) {
+      const pyr = new THREE.Mesh(new THREE.ConeGeometry(ps * 0.72, ps, 4), sandMat);
+      pyr.position.set(px, ps * 0.5 - 8, pz);
+      pyr.rotation.y = Math.PI / 4;
+      group.add(pyr);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(ps * 0.16, ps * 0.22, 4), goldMat);
+      cap.position.set(px, ps - 8, pz);
+      cap.rotation.y = Math.PI / 4;
+      group.add(cap);
+    }
+    for (let i = 0; i < 6; i++) {
+      const obelisk = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.85, 8.5, 4), sandMat);
+      obelisk.position.set(-18 + i * 7.8, -1.5, -13);
+      group.add(obelisk);
+    }
+  } else if (level.biome === 'underwater_atlantis') {
+    // LEVEL 77: Underwater Kingdom, Ancient Ocean Temple & Deep Sea Arena
+    const marbleMat = new THREE.MeshStandardMaterial({ color: 0x155e75, roughness: 0.45, metalness: 0.25 });
+    const aquaGlow = new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x06b6d4, emissiveIntensity: 1.85, roughness: 0.15 });
+    for (let i = 0; i < 8; i++) {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.05, 13 + (i % 2) * 3, 10), marbleMat);
+      col.position.set(-22 + i * 6.8, -1.5, -16 - (i % 2) * 5);
+      group.add(col);
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.65, 10, 8), aquaGlow);
+      orb.position.set(col.position.x, 6.2 + (i % 2) * 1.4, col.position.z);
+      group.add(orb);
+      floatingRocks.push({ mesh: orb, baseY: orb.position.y, phase: i * 0.9, speed: 1.3 });
+    }
+    const seaFloor = new THREE.Mesh(new THREE.PlaneGeometry(180, 90), new THREE.MeshStandardMaterial({ color: 0x083344, roughness: 0.9 }));
+    seaFloor.rotation.x = -Math.PI / 2;
+    seaFloor.position.set(0, -10.5, -18);
+    group.add(seaFloor);
+  } else if (level.biome === 'space_invasion') {
+    // LEVEL 78: Alien Planet, Space Station & Moon Battlefield
+    const starPositions = new Float32Array(320 * 3);
+    for (let i = 0; i < 320; i++) {
+      starPositions[i * 3] = (Math.random() - 0.5) * 150;
+      starPositions[i * 3 + 1] = -6 + Math.random() * 48;
+      starPositions[i * 3 + 2] = -24 - Math.random() * 68;
+    }
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+    group.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xe0f2fe, size: 0.34, transparent: true, opacity: 0.92 })));
+    const planet = new THREE.Mesh(new THREE.SphereGeometry(8.5, 22, 18), new THREE.MeshStandardMaterial({ color: 0x4338ca, emissive: 0x1e1b4b, emissiveIntensity: 0.65, roughness: 0.65 }));
+    planet.position.set(16, 12, -40);
+    group.add(planet);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(13.5, 0.85, 6, 36), new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.45 }));
+    ring.position.copy(planet.position);
+    ring.rotation.set(Math.PI * 0.42, 0.25, -0.2);
+    group.add(ring);
+    const hullMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.35, metalness: 0.85 });
+    for (let i = 0; i < 4; i++) {
+      const pod = new THREE.Mesh(new THREE.OctahedronGeometry(1.6, 0), hullMat);
+      pod.position.set(-15 + i * 10, 8.5 + (i % 2) * 2.5, -12);
+      group.add(pod);
+      floatingRocks.push({ mesh: pod, baseY: pod.position.y, phase: i * 1.4, speed: 0.95 });
+    }
+  } else if (level.biome === 'multiverse_chaos') {
+    // LEVEL 79: Multiple Dimensions, Floating Ruins & Time-Warp Arena
+    const riftMat = new THREE.MeshBasicMaterial({ color: 0xc084fc, transparent: true, opacity: 0.65 });
+    const cyanRift = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.6 });
+    for (let i = 0; i < 4; i++) {
+      const portal = new THREE.Mesh(new THREE.TorusGeometry(3.8 + (i % 2) * 1.8, 0.22, 8, 32), i % 2 === 0 ? riftMat : cyanRift);
+      portal.position.set(-16 + i * 11, 5.5 + (i % 2) * 3.2, -18 - i * 3);
+      group.add(portal);
+      floatingRocks.push({ mesh: portal, baseY: portal.position.y, phase: i * 1.7, speed: 1.4 });
+    }
+    const ruinMat = new THREE.MeshStandardMaterial({ color: 0x2e1065, roughness: 0.5, metalness: 0.5 });
+    for (let i = 0; i < 6; i++) {
+      const shard = new THREE.Mesh(new THREE.BoxGeometry(1.8, 5.2, 1.8), ruinMat);
+      shard.position.set(-20 + i * 8, 2 + (i % 3) * 2.5, -14);
+      shard.rotation.set(i * 0.4, i * 0.5, 0.35);
+      group.add(shard);
+      floatingRocks.push({ mesh: shard, baseY: shard.position.y, phase: i, speed: 1.1 });
+    }
+    const floorGrid = new THREE.GridHelper(160, 32, 0xc084fc, 0x38bdf8);
+    floorGrid.position.set(0, -10.3, -10);
+    group.add(floorGrid);
+  } else if (level.biome === 'ultimate_god_apocalypse') {
+    // LEVEL 80: Giant Dark God Castle, Burning Sky & Destroyed Multiverse Arena
+    const starPositions = new Float32Array(300 * 3);
+    for (let i = 0; i < 300; i++) {
+      starPositions[i * 3] = (Math.random() - 0.5) * 160;
+      starPositions[i * 3 + 1] = -8 + Math.random() * 52;
+      starPositions[i * 3 + 2] = -24 - Math.random() * 70;
+    }
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+    group.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xfde047, size: 0.38, transparent: true, opacity: 0.9 })));
+    const godMat = new THREE.MeshStandardMaterial({ color: 0x180710, roughness: 0.38, metalness: 0.85 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0xff8c00, emissiveIntensity: 1.75, roughness: 0.16, metalness: 0.9 });
+    const crimsonMat = new THREE.MeshBasicMaterial({ color: 0xff1744, transparent: true, opacity: 0.72 });
+    // Colossal eclipsed sun ring
+    const eclipse = new THREE.Mesh(new THREE.TorusGeometry(9.5, 0.55, 8, 48), goldMat);
+    eclipse.position.set(4, 10.5, -36);
+    group.add(eclipse);
+    const rift = new THREE.Mesh(new THREE.TorusGeometry(13.0, 0.35, 8, 48), crimsonMat);
+    rift.position.set(4, 10.5, -38);
+    group.add(rift);
+    // Dark God Castle pillars
+    for (let i = 0; i < 7; i++) {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.5, 16 + (i % 3) * 4, 8), godMat);
+      col.position.set(-24 + i * 8, -1, -15 - (i % 2) * 3);
+      group.add(col);
+      const crown = new THREE.Mesh(new THREE.OctahedronGeometry(0.95, 0), goldMat);
+      crown.position.set(col.position.x, 8.8 + (i % 3) * 2.0, col.position.z);
+      group.add(crown);
+      floatingRocks.push({ mesh: crown, baseY: crown.position.y, phase: i * 1.1, speed: 1.5 });
+    }
+    const floorGrid = new THREE.GridHelper(160, 32, 0xffd700, 0xff1744);
+    floorGrid.position.set(0, -10.3, -10);
+    group.add(floorGrid);
+    for (const bx of [-14, -2, 10, 18]) {
+      const br = makeBrazier(0xffd700);
+      br.group.position.set(bx, 1.0, -2.0);
+      group.add(br.group);
+      flickerLights.push({ light: br.light, base: 12.5, phase: bx * 0.4 });
     }
   }
 

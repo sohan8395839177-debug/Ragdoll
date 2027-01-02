@@ -572,6 +572,422 @@ export const ARROW_SPECS: Record<ArrowType, ArrowSpec> = {
     legendary: true,
     description: 'Ultimate five-arrow golden divine volley combining homing, piercing, lightning & explosions.',
   },
+  [ArrowType.SNIPER]: {
+    type: ArrowType.SNIPER,
+    label: 'Long-Range Sniper Bow',
+    shortLabel: 'Sniper',
+    damageMultiplier: 2.1,
+    knockbackMultiplier: 1.75,
+    speedMultiplier: 1.72,
+    gravityMultiplier: 0.14,
+    armorPierce: 65,
+    color: 0x38bdf8,
+    glowHex: '#38bdf8',
+    trailColor: 0xe0f2fe,
+    costCoins: 170,
+    costSkulls: 7,
+    unlockSkulls: 28,
+    unlockLevel: 54,
+    pierces: true,
+    legendary: true,
+    description: 'Hyper-velocity laser-straight piercing bolt with massive headshot armor penetration.',
+  },
+  [ArrowType.ROCKET]: {
+    type: ArrowType.ROCKET,
+    label: 'Ultimate Rocket Bow',
+    shortLabel: 'Rocket',
+    damageMultiplier: 2.25,
+    knockbackMultiplier: 3.1,
+    speedMultiplier: 1.24,
+    gravityMultiplier: 0.32,
+    armorPierce: 58,
+    color: 0xef4444,
+    glowHex: '#f97316',
+    trailColor: 0xff8a3d,
+    costCoins: 210,
+    costSkulls: 9,
+    unlockSkulls: 34,
+    unlockLevel: 55,
+    blastRadius: 4.8,
+    chainBlasts: 2,
+    legendary: true,
+    description: 'Fires explosive warhead rockets that trigger twin chain shockwave detonations.',
+  },
+  [ArrowType.ACID]: {
+    type: ArrowType.ACID,
+    label: 'Toxic Acid Bomb',
+    shortLabel: 'Acid',
+    damageMultiplier: 1.85,
+    knockbackMultiplier: 1.9,
+    speedMultiplier: 1.08,
+    gravityMultiplier: 0.82,
+    armorPierce: 52,
+    color: 0x84cc16,
+    glowHex: '#a3e635',
+    trailColor: 0xbef264,
+    costCoins: 165,
+    costSkulls: 7,
+    unlockSkulls: 26,
+    unlockLevel: 57,
+    blastRadius: 3.8,
+    legendary: true,
+    description: 'Corrosive acid vial that splashes enemies and melts heavy armor over time.',
+  },
+  [ArrowType.THUNDER]: {
+    type: ArrowType.THUNDER,
+    label: 'Thunder Crossbow',
+    shortLabel: 'Thunder',
+    damageMultiplier: 2.05,
+    knockbackMultiplier: 2.2,
+    speedMultiplier: 1.5,
+    gravityMultiplier: 0.22,
+    armorPierce: 72,
+    color: 0x60a5fa,
+    glowHex: '#93c5fd',
+    trailColor: 0xfde047,
+    costCoins: 220,
+    costSkulls: 9,
+    unlockSkulls: 36,
+    unlockLevel: 58,
+    shotCount: 3,
+    spreadStep: 0.06,
+    rapid: true,
+    legendary: true,
+    description: 'Triple storm-bolt crossbow volley that shocks, stuns, and cracks shields.',
+  },
+  [ArrowType.GOLDEN_DRAGON]: {
+    type: ArrowType.GOLDEN_DRAGON,
+    label: 'Legendary Golden Bow',
+    shortLabel: 'Golden',
+    damageMultiplier: 2.65,
+    knockbackMultiplier: 3.3,
+    speedMultiplier: 1.62,
+    gravityMultiplier: 0.1,
+    armorPierce: 95,
+    color: 0xfbbf24,
+    glowHex: '#fde047',
+    trailColor: 0xffd700,
+    costCoins: 300,
+    costSkulls: 12,
+    unlockSkulls: 55,
+    unlockLevel: 60,
+    shotCount: 5,
+    spreadStep: 0.068,
+    homing: true,
+    pierces: true,
+    rapid: true,
+    blastRadius: 5.0,
+    chainBlasts: 2,
+    legendary: true,
+    description: 'Mythic Dragon-King slayer bow firing 5 homing golden fire-dragon lances with chain blasts.',
+  },
+  [ArrowType.PLASMA]: {
+    type: ArrowType.PLASMA,
+    label: 'Plasma Bow',
+    shortLabel: 'Plasma',
+    damageMultiplier: 2.35,
+    knockbackMultiplier: 2.3,
+    speedMultiplier: 1.78,
+    gravityMultiplier: 0.08,
+    armorPierce: 78,
+    color: 0x06b6d4,
+    glowHex: '#22d3ee',
+    trailColor: 0x67e8f9,
+    costCoins: 240,
+    costSkulls: 10,
+    unlockSkulls: 38,
+    unlockLevel: 64,
+    shotCount: 3,
+    spreadStep: 0.045,
+    pierces: true,
+    rapid: true,
+    legendary: true,
+    description: 'Tri-core cyan plasma bolts that pierce armor and shock enemy shields.',
+  },
+  [ArrowType.HELLFIRE]: {
+    type: ArrowType.HELLFIRE,
+    label: 'Hellfire Bow',
+    shortLabel: 'Hellfire',
+    damageMultiplier: 2.45,
+    knockbackMultiplier: 2.9,
+    speedMultiplier: 1.38,
+    gravityMultiplier: 0.35,
+    armorPierce: 72,
+    color: 0xdc2626,
+    glowHex: '#f97316',
+    trailColor: 0xff5a1f,
+    costCoins: 260,
+    costSkulls: 11,
+    unlockSkulls: 42,
+    unlockLevel: 63,
+    shotCount: 3,
+    spreadStep: 0.068,
+    blastRadius: 4.8,
+    chainBlasts: 2,
+    legendary: true,
+    description: 'Triple volcanic hellfire volley igniting massive lava chain detonations.',
+  },
+  [ArrowType.CURSED]: {
+    type: ArrowType.CURSED,
+    label: 'Cursed Bow',
+    shortLabel: 'Cursed',
+    damageMultiplier: 2.55,
+    knockbackMultiplier: 2.2,
+    speedMultiplier: 1.56,
+    gravityMultiplier: 0.16,
+    armorPierce: 90,
+    color: 0x9333ea,
+    glowHex: '#c084fc',
+    trailColor: 0xe879f9,
+    costCoins: 270,
+    costSkulls: 11,
+    unlockSkulls: 46,
+    unlockLevel: 65,
+    shotCount: 3,
+    spreadStep: 0.062,
+    homing: true,
+    pierces: true,
+    legendary: true,
+    description: 'Homing cursed soul arrows that pierce shields and weaken immortal foes.',
+  },
+  [ArrowType.DIVINE_LASER]: {
+    type: ArrowType.DIVINE_LASER,
+    label: 'Divine Laser Bow',
+    shortLabel: 'Divine',
+    damageMultiplier: 2.8,
+    knockbackMultiplier: 2.6,
+    speedMultiplier: 2.0,
+    gravityMultiplier: 0.03,
+    armorPierce: 96,
+    color: 0xfef08a,
+    glowHex: '#fde047',
+    trailColor: 0x38bdf8,
+    costCoins: 320,
+    costSkulls: 14,
+    unlockSkulls: 55,
+    unlockLevel: 69,
+    shotCount: 4,
+    spreadStep: 0.04,
+    pierces: true,
+    rapid: true,
+    blastRadius: 4.2,
+    legendary: true,
+    description: 'Quad divine light beams with near-instant velocity and radiant chain lightning.',
+  },
+  [ArrowType.ULTIMATE_DRAGON]: {
+    type: ArrowType.ULTIMATE_DRAGON,
+    label: 'Ultimate Dark Dragon Bow',
+    shortLabel: 'Ult.Drgn',
+    damageMultiplier: 3.3,
+    knockbackMultiplier: 3.8,
+    speedMultiplier: 1.78,
+    gravityMultiplier: 0.08,
+    armorPierce: 100,
+    color: 0xffd700,
+    glowHex: '#ff2d55',
+    trailColor: 0xffd700,
+    costCoins: 380,
+    costSkulls: 16,
+    unlockSkulls: 75,
+    unlockLevel: 70,
+    shotCount: 5,
+    spreadStep: 0.068,
+    homing: true,
+    pierces: true,
+    rapid: true,
+    blastRadius: 5.5,
+    chainBlasts: 3,
+    legendary: true,
+    description: 'Apex Dragon-God bow firing 5 homing dark-gold apocalypse lances with triple explosions.',
+  },
+  [ArrowType.WIND_BLADE]: {
+    type: ArrowType.WIND_BLADE,
+    label: 'Wind Blade Bow',
+    shortLabel: 'Wind',
+    damageMultiplier: 2.35,
+    knockbackMultiplier: 2.8,
+    speedMultiplier: 1.92,
+    gravityMultiplier: 0.08,
+    armorPierce: 70,
+    color: 0x34d399,
+    glowHex: '#6ee7b7',
+    trailColor: 0xa7f3d0,
+    costCoins: 290,
+    costSkulls: 11,
+    unlockSkulls: 48,
+    unlockLevel: 71,
+    shotCount: 3,
+    spreadStep: 0.075,
+    pierces: true,
+    rapid: true,
+    legendary: true,
+    description: 'Razor emerald gale blades that slice straight through sky winds and armor.',
+  },
+  [ArrowType.MAGMA]: {
+    type: ArrowType.MAGMA,
+    label: 'Magma Bow',
+    shortLabel: 'Magma',
+    damageMultiplier: 2.75,
+    knockbackMultiplier: 3.1,
+    speedMultiplier: 1.48,
+    gravityMultiplier: 0.22,
+    armorPierce: 65,
+    color: 0xff4500,
+    glowHex: '#fb923c',
+    trailColor: 0xff6b00,
+    costCoins: 310,
+    costSkulls: 12,
+    unlockSkulls: 52,
+    unlockLevel: 72,
+    shotCount: 3,
+    spreadStep: 0.082,
+    blastRadius: 4.8,
+    chainBlasts: 2,
+    legendary: true,
+    description: 'Volcanic molten boulders bursting in twin magma explosions.',
+  },
+  [ArrowType.GLACIER]: {
+    type: ArrowType.GLACIER,
+    label: 'Glacier Cannon',
+    shortLabel: 'Glacier',
+    damageMultiplier: 2.65,
+    knockbackMultiplier: 3.0,
+    speedMultiplier: 1.6,
+    gravityMultiplier: 0.14,
+    armorPierce: 72,
+    color: 0x38bdf8,
+    glowHex: '#bae6fd',
+    trailColor: 0xe0f2fe,
+    costCoins: 320,
+    costSkulls: 13,
+    unlockSkulls: 55,
+    unlockLevel: 73,
+    shotCount: 3,
+    spreadStep: 0.07,
+    pierces: true,
+    blastRadius: 3.8,
+    legendary: true,
+    description: 'Shattering cryo-lances that flash-freeze entire enemy formations.',
+  },
+  [ArrowType.SOUL_REAPER]: {
+    type: ArrowType.SOUL_REAPER,
+    label: 'Soul Reaper Bow',
+    shortLabel: 'Reaper',
+    damageMultiplier: 2.85,
+    knockbackMultiplier: 2.7,
+    speedMultiplier: 1.72,
+    gravityMultiplier: 0.1,
+    armorPierce: 88,
+    color: 0xa855f7,
+    glowHex: '#e879f9',
+    trailColor: 0xc026d3,
+    costCoins: 335,
+    costSkulls: 14,
+    unlockSkulls: 58,
+    unlockLevel: 75,
+    shotCount: 3,
+    spreadStep: 0.068,
+    homing: true,
+    pierces: true,
+    legendary: true,
+    description: 'Phantom homing scythe-arrows that shatter shields and curse shadow foes.',
+  },
+  [ArrowType.SANDSTORM]: {
+    type: ArrowType.SANDSTORM,
+    label: 'Sandstorm Bow',
+    shortLabel: 'Sand',
+    damageMultiplier: 2.8,
+    knockbackMultiplier: 3.2,
+    speedMultiplier: 1.68,
+    gravityMultiplier: 0.14,
+    armorPierce: 85,
+    color: 0xf59e0b,
+    glowHex: '#fde68a',
+    trailColor: 0xfbbf24,
+    costCoins: 345,
+    costSkulls: 14,
+    unlockSkulls: 60,
+    unlockLevel: 76,
+    shotCount: 4,
+    spreadStep: 0.062,
+    pierces: true,
+    blastRadius: 4.0,
+    legendary: true,
+    description: 'Golden desert storm barrage piercing sand armor with toxic vortex bursts.',
+  },
+  [ArrowType.AQUA_TRIDENT]: {
+    type: ArrowType.AQUA_TRIDENT,
+    label: 'Aqua Trident Bow',
+    shortLabel: 'Trident',
+    damageMultiplier: 2.9,
+    knockbackMultiplier: 3.1,
+    speedMultiplier: 1.75,
+    gravityMultiplier: 0.1,
+    armorPierce: 82,
+    color: 0x06b6d4,
+    glowHex: '#67e8f9',
+    trailColor: 0x22d3ee,
+    costCoins: 355,
+    costSkulls: 15,
+    unlockSkulls: 64,
+    unlockLevel: 77,
+    shotCount: 3,
+    spreadStep: 0.072,
+    pierces: true,
+    rapid: true,
+    legendary: true,
+    description: 'Atlantean electric tridents unleashing deep-sea shock arcs through water.',
+  },
+  [ArrowType.BLACK_HOLE]: {
+    type: ArrowType.BLACK_HOLE,
+    label: 'Black Hole Launcher',
+    shortLabel: 'Void',
+    damageMultiplier: 3.25,
+    knockbackMultiplier: 3.6,
+    speedMultiplier: 1.56,
+    gravityMultiplier: 0.05,
+    armorPierce: 96,
+    color: 0x7c3aed,
+    glowHex: '#c084fc',
+    trailColor: 0x1e1b4b,
+    costCoins: 390,
+    costSkulls: 17,
+    unlockSkulls: 78,
+    unlockLevel: 79,
+    shotCount: 2,
+    spreadStep: 0.08,
+    homing: true,
+    blastRadius: 5.8,
+    chainBlasts: 2,
+    legendary: true,
+    description: 'Gravity singularity orbs that pull enemies inward before catastrophic implosion.',
+  },
+  [ArrowType.INFINITY_GOD]: {
+    type: ArrowType.INFINITY_GOD,
+    label: 'Infinity God Slayer Bow',
+    shortLabel: 'Infinity',
+    damageMultiplier: 3.85,
+    knockbackMultiplier: 4.2,
+    speedMultiplier: 1.95,
+    gravityMultiplier: 0.04,
+    armorPierce: 100,
+    color: 0xfff3b0,
+    glowHex: '#ffd700',
+    trailColor: 0x38bdf8,
+    costCoins: 450,
+    costSkulls: 20,
+    unlockSkulls: 95,
+    unlockLevel: 80,
+    shotCount: 5,
+    spreadStep: 0.06,
+    homing: true,
+    pierces: true,
+    rapid: true,
+    blastRadius: 6.2,
+    chainBlasts: 3,
+    legendary: true,
+    description: 'The ultimate Infinity weapon: 5 homing cosmic-gold god-slayer lances with black hole shockwaves.',
+  },
 };
 
 export const ARROW_ORDER: ArrowType[] = [
@@ -601,6 +1017,24 @@ export const ARROW_ORDER: ArrowType[] = [
   ArrowType.SHADOW,
   ArrowType.COSMIC,
   ArrowType.GOD,
+  ArrowType.SNIPER,
+  ArrowType.ROCKET,
+  ArrowType.ACID,
+  ArrowType.THUNDER,
+  ArrowType.GOLDEN_DRAGON,
+  ArrowType.PLASMA,
+  ArrowType.HELLFIRE,
+  ArrowType.CURSED,
+  ArrowType.DIVINE_LASER,
+  ArrowType.ULTIMATE_DRAGON,
+  ArrowType.WIND_BLADE,
+  ArrowType.MAGMA,
+  ArrowType.GLACIER,
+  ArrowType.SOUL_REAPER,
+  ArrowType.SANDSTORM,
+  ArrowType.AQUA_TRIDENT,
+  ArrowType.BLACK_HOLE,
+  ArrowType.INFINITY_GOD,
 ];
 
 /**
@@ -888,6 +1322,102 @@ export function buildArrowMesh(type: ArrowType, scale = 1): THREE.Group {
     return group;
   }
 
+  if (type === ArrowType.SNIPER) {
+    const steelMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, emissive: 0x38bdf8, emissiveIntensity: 0.65, roughness: 0.14, metalness: 0.94 });
+    const tipMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe });
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1.52, 8).rotateZ(Math.PI / 2), steelMat);
+    group.add(shaft);
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.068, 0.42, 6).rotateZ(-Math.PI / 2), tipMat);
+    tip.position.x = 0.86;
+    group.add(tip);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.014, 6, 16), steelMat);
+    ring.rotation.y = Math.PI / 2;
+    ring.position.x = 0.3;
+    group.add(ring);
+    group.scale.setScalar(scale * 1.12);
+    return group;
+  }
+
+  if (type === ArrowType.ROCKET) {
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35, metalness: 0.62 });
+    const noseMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, emissive: 0xff6b22, emissiveIntensity: 0.9, roughness: 0.2, metalness: 0.8 });
+    const finMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.82 });
+    const exhaustMat = new THREE.MeshBasicMaterial({ color: 0xffa62b });
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.085, 0.78, 10).rotateZ(Math.PI / 2), bodyMat);
+    body.position.x = 0.08;
+    group.add(body);
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.098, 0.34, 10).rotateZ(-Math.PI / 2), noseMat);
+    nose.position.x = 0.64;
+    group.add(nose);
+    for (const sy of [-1, 1]) {
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.024), finMat);
+      fin.position.set(-0.26, sy * 0.1, 0);
+      group.add(fin);
+    }
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.3, 8).rotateZ(Math.PI / 2), exhaustMat);
+    flame.position.x = -0.45;
+    group.add(flame);
+    group.scale.setScalar(scale * 1.1);
+    return group;
+  }
+
+  if (type === ArrowType.ACID) {
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0x84cc16, emissive: 0x65a30d, emissiveIntensity: 1.5, roughness: 0.12 });
+    const capMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.8 });
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.022, 1.1, 6).rotateZ(Math.PI / 2), capMat);
+    group.add(shaft);
+    const vial = new THREE.Mesh(new THREE.SphereGeometry(0.145, 10, 8), glassMat);
+    vial.scale.set(1.3, 0.95, 0.95);
+    vial.position.x = 0.46;
+    group.add(vial);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.018, 6, 16), glassMat);
+    ring.rotation.y = Math.PI / 2;
+    ring.position.x = 0.46;
+    group.add(ring);
+    group.scale.setScalar(scale * 1.08);
+    return group;
+  }
+
+  if (type === ArrowType.THUNDER) {
+    const boltMat = new THREE.MeshStandardMaterial({ color: 0x93c5fd, emissive: 0x3b82f6, emissiveIntensity: 2.0, roughness: 0.1 });
+    const sparkMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.024, 1.28, 6).rotateZ(Math.PI / 2), boltMat);
+    group.add(shaft);
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.36, 4).rotateZ(-Math.PI / 2), sparkMat);
+    tip.position.x = 0.72;
+    group.add(tip);
+    for (const r of [-0.55, 0.55]) {
+      const arc = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.018, 6, 16), sparkMat);
+      arc.rotation.set(r, Math.PI / 2, 0);
+      arc.position.x = 0.3;
+      group.add(arc);
+    }
+    group.scale.setScalar(scale * 1.12);
+    return group;
+  }
+
+  if (type === ArrowType.GOLDEN_DRAGON) {
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xff8c1a, emissiveIntensity: 2.0, roughness: 0.12, metalness: 0.96 });
+    const flameMat = new THREE.MeshBasicMaterial({ color: 0xfff8c2 });
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.032, 1.48, 8).rotateZ(Math.PI / 2), goldMat);
+    group.add(shaft);
+    const head = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.48, 4).rotateZ(-Math.PI / 2), flameMat);
+    head.position.x = 0.84;
+    group.add(head);
+    for (const sy of [-1, 1]) {
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.095, 0.026), goldMat);
+      wing.position.set(0.36, sy * 0.18, 0);
+      wing.rotation.z = sy * -0.45;
+      group.add(wing);
+    }
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.022, 8, 22), goldMat);
+    ring.rotation.y = Math.PI / 2;
+    ring.position.x = 0.28;
+    group.add(ring);
+    group.scale.setScalar(scale * 1.24);
+    return group;
+  }
+
   const isHeavy = type === ArrowType.HEAVY;
   const shaftRadius = isHeavy ? 0.036 : 0.022;
   const shaftGeo = new THREE.CylinderGeometry(shaftRadius, shaftRadius * 0.92, 1.12, 6);
@@ -1072,6 +1602,110 @@ export function buildArrowMesh(type: ArrowType, scale = 1): THREE.Group {
     ring.rotation.y = Math.PI / 2;
     ring.position.x = 0.36;
     group.add(ring);
+  } else if (
+    type === ArrowType.PLASMA ||
+    type === ArrowType.HELLFIRE ||
+    type === ArrowType.CURSED ||
+    type === ArrowType.DIVINE_LASER ||
+    type === ArrowType.ULTIMATE_DRAGON
+  ) {
+    const headMat = new THREE.MeshStandardMaterial({
+      color: spec.color,
+      emissive: spec.color,
+      emissiveIntensity: type === ArrowType.ULTIMATE_DRAGON ? 2.1 : 1.55,
+      roughness: 0.14,
+      metalness: 0.85,
+    });
+    const accentMat = new THREE.MeshStandardMaterial({
+      color: spec.trailColor,
+      emissive: spec.trailColor,
+      emissiveIntensity: 1.6,
+      roughness: 0.12,
+      metalness: 0.9,
+    });
+    const spear = new THREE.Mesh(
+      new THREE.ConeGeometry(type === ArrowType.ULTIMATE_DRAGON ? 0.1 : 0.078, type === ArrowType.ULTIMATE_DRAGON ? 0.42 : 0.32, 4).rotateZ(-Math.PI / 2),
+      headMat
+    );
+    spear.position.x = 0.7;
+    group.add(spear);
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.072, 0), accentMat);
+    core.position.x = 0.46;
+    group.add(core);
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.016, 6, 16), accentMat);
+    halo.rotation.y = Math.PI / 2;
+    halo.position.x = 0.38;
+    group.add(halo);
+    if (type === ArrowType.ULTIMATE_DRAGON || type === ArrowType.DIVINE_LASER) {
+      for (const sy of [-1, 1]) {
+        const wing = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.052, 0.022), headMat);
+        wing.position.set(0.46, sy * 0.115, 0);
+        wing.rotation.z = sy * -0.5;
+        group.add(wing);
+      }
+    }
+  } else if (
+    type === ArrowType.WIND_BLADE ||
+    type === ArrowType.MAGMA ||
+    type === ArrowType.GLACIER ||
+    type === ArrowType.SOUL_REAPER ||
+    type === ArrowType.SANDSTORM ||
+    type === ArrowType.AQUA_TRIDENT ||
+    type === ArrowType.BLACK_HOLE ||
+    type === ArrowType.INFINITY_GOD
+  ) {
+    const headMat = new THREE.MeshStandardMaterial({
+      color: spec.color,
+      emissive: type === ArrowType.BLACK_HOLE ? 0x7c3aed : spec.color,
+      emissiveIntensity: type === ArrowType.INFINITY_GOD ? 2.4 : 1.7,
+      roughness: 0.12,
+      metalness: 0.88,
+    });
+    const accentMat = new THREE.MeshStandardMaterial({
+      color: spec.trailColor,
+      emissive: spec.trailColor,
+      emissiveIntensity: 1.7,
+      roughness: 0.1,
+      metalness: 0.9,
+    });
+    if (type === ArrowType.BLACK_HOLE) {
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 10), new THREE.MeshBasicMaterial({ color: 0x05020d }));
+      orb.position.x = 0.62;
+      group.add(orb);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.024, 8, 22), headMat);
+      ring.rotation.y = Math.PI / 2;
+      ring.position.x = 0.62;
+      group.add(ring);
+      const ring2 = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.016, 6, 18), accentMat);
+      ring2.rotation.x = Math.PI / 3;
+      ring2.position.x = 0.62;
+      group.add(ring2);
+    } else {
+      const spear = new THREE.Mesh(
+        new THREE.ConeGeometry(type === ArrowType.INFINITY_GOD ? 0.115 : 0.082, type === ArrowType.INFINITY_GOD ? 0.48 : 0.34, 4).rotateZ(-Math.PI / 2),
+        headMat
+      );
+      spear.position.x = 0.72;
+      group.add(spear);
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.018, 6, 18), accentMat);
+      halo.rotation.y = Math.PI / 2;
+      halo.position.x = 0.4;
+      group.add(halo);
+      if (type === ArrowType.AQUA_TRIDENT) {
+        for (const sy of [-1, 1]) {
+          const prong = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.24, 4).rotateZ(-Math.PI / 2), headMat);
+          prong.position.set(0.64, sy * 0.1, 0);
+          group.add(prong);
+        }
+      } else if (type === ArrowType.INFINITY_GOD || type === ArrowType.WIND_BLADE) {
+        for (const sy of [-1, 1]) {
+          const wing = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.06, 0.022), type === ArrowType.INFINITY_GOD ? accentMat : headMat);
+          wing.position.set(0.46, sy * 0.14, 0);
+          wing.rotation.z = sy * -0.45;
+          group.add(wing);
+        }
+      }
+    }
   } else {
     const headGeo = new THREE.ConeGeometry(0.068, 0.22, 4);
     headGeo.rotateZ(-Math.PI / 2);

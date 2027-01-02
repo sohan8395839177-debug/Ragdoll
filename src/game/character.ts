@@ -466,6 +466,7 @@ export class RagdollVisual {
       bossGlowIntensity?: number;
       shieldActive?: boolean;
       shieldColor?: number;
+      stealthAlpha?: number;
     } = {}
   ): void {
     const nodes = body.nodes;
@@ -591,7 +592,15 @@ export class RagdollVisual {
         m.emissive.setHex(0x000000);
         m.emissiveIntensity = 0;
       }
+      if (status.stealthAlpha !== undefined && status.stealthAlpha < 0.99) {
+        m.transparent = true;
+        m.opacity = Math.max(0.14, status.stealthAlpha);
+      } else if (m.transparent) {
+        m.opacity = 1;
+        m.transparent = false;
+      }
     }
+    this.bowRig.group.visible = (status.stealthAlpha ?? 1) > 0.25;
   }
 
   public setBowArrowType(type: ArrowType): void {

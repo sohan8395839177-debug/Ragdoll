@@ -63,6 +63,7 @@ export class RagdollBody {
   public drawCharge = 0; // 0..1
   public bowRecoil = 0; // 1 -> 0 kickback & string twang impulse after firing
   public frozenFactor = 1; // 1 = normal, 0.35 = frozen
+  public gravityScale = 1; // 1 = normal, <1 = underwater / moon low gravity
   public fellOutOfWorld = false;
 
   // Root target position used for active balancing & movement while standing
@@ -267,7 +268,7 @@ export class RagdollBody {
     if (this.stunTimer > 0) this.stunTimer = Math.max(0, this.stunTimer - dt);
     if (this.bowRecoil > 0) this.bowRecoil = Math.max(0, this.bowRecoil - dt * 4.5);
 
-    const gStep = GRAVITY * dt * dt;
+    const gStep = GRAVITY * this.gravityScale * dt * dt;
     const damping = this.isRagdoll ? 0.988 : 0.96;
 
     // 1. Update active character controller root (if alive)
@@ -283,7 +284,7 @@ export class RagdollBody {
         this.rootVx *= Math.pow(onIce ? 0.72 : 0.25, dt);
       }
       const fastDropMult = !this.grounded && this.crouching ? 2.2 : 1.0;
-      this.rootVy = Math.max(-28, this.rootVy + GRAVITY * fastDropMult * dt);
+      this.rootVy = Math.max(-28, this.rootVy + GRAVITY * this.gravityScale * fastDropMult * dt);
       this.rootX += this.rootVx * dt;
       this.rootY += this.rootVy * dt;
 

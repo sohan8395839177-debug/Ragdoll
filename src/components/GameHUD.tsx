@@ -27,6 +27,9 @@ import {
   Sparkles,
   Sword,
   Target,
+  Waves,
+  Wind,
+  Orbit,
   Zap,
 } from 'lucide-react';
 import { ArrowType, GameSnapshot } from '../game/types';
@@ -42,6 +45,7 @@ interface GameHUDProps {
   onMobileJump: () => void;
   onQuickShoot: () => void;
   onCycleSpecial: () => void;
+  onTriggerUltimate: () => void;
 }
 
 interface SteeringWheelProps {
@@ -377,6 +381,42 @@ function getArrowIcon(type: ArrowType) {
       return <Sparkles className="w-4 h-4 text-sky-300 drop-shadow-[0_0_6px_rgba(56,189,248,0.9)]" />;
     case ArrowType.GOD:
       return <Crown className="w-4 h-4 text-yellow-200 drop-shadow-[0_0_8px_rgba(255,224,125,0.95)]" />;
+    case ArrowType.SNIPER:
+      return <Crosshair className="w-4 h-4 text-rose-300 drop-shadow-[0_0_6px_rgba(251,113,133,0.9)]" />;
+    case ArrowType.ROCKET:
+      return <Bomb className="w-4 h-4 text-orange-300 drop-shadow-[0_0_6px_rgba(251,146,60,0.9)]" />;
+    case ArrowType.ACID:
+      return <Skull className="w-4 h-4 text-lime-300 drop-shadow-[0_0_6px_rgba(163,230,53,0.9)]" />;
+    case ArrowType.THUNDER:
+      return <Zap className="w-4 h-4 text-yellow-200 drop-shadow-[0_0_7px_rgba(253,224,71,0.95)]" />;
+    case ArrowType.GOLDEN_DRAGON:
+      return <Crown className="w-4 h-4 text-amber-200 drop-shadow-[0_0_9px_rgba(255,215,0,0.95)]" />;
+    case ArrowType.PLASMA:
+      return <Zap className="w-4 h-4 text-cyan-300 drop-shadow-[0_0_8px_rgba(6,182,212,0.95)]" />;
+    case ArrowType.HELLFIRE:
+      return <Flame className="w-4 h-4 text-orange-400 drop-shadow-[0_0_8px_rgba(255,69,0,0.95)]" />;
+    case ArrowType.CURSED:
+      return <Skull className="w-4 h-4 text-fuchsia-300 drop-shadow-[0_0_8px_rgba(192,38,211,0.95)]" />;
+    case ArrowType.DIVINE_LASER:
+      return <Sparkles className="w-4 h-4 text-yellow-200 drop-shadow-[0_0_9px_rgba(254,240,138,0.95)]" />;
+    case ArrowType.ULTIMATE_DRAGON:
+      return <Crown className="w-4 h-4 text-amber-100 drop-shadow-[0_0_10px_rgba(255,140,0,0.95)]" />;
+    case ArrowType.WIND_BLADE:
+      return <Wind className="w-4 h-4 text-sky-200 drop-shadow-[0_0_8px_rgba(186,230,253,0.9)]" />;
+    case ArrowType.MAGMA:
+      return <Flame className="w-4 h-4 text-orange-500 drop-shadow-[0_0_9px_rgba(249,115,22,0.95)]" />;
+    case ArrowType.GLACIER:
+      return <Snowflake className="w-4 h-4 text-cyan-100 drop-shadow-[0_0_9px_rgba(125,211,252,0.95)]" />;
+    case ArrowType.SOUL_REAPER:
+      return <Skull className="w-4 h-4 text-violet-300 drop-shadow-[0_0_9px_rgba(139,92,246,0.95)]" />;
+    case ArrowType.SANDSTORM:
+      return <Wind className="w-4 h-4 text-amber-300 drop-shadow-[0_0_8px_rgba(245,158,11,0.9)]" />;
+    case ArrowType.AQUA_TRIDENT:
+      return <Waves className="w-4 h-4 text-cyan-300 drop-shadow-[0_0_9px_rgba(6,182,212,0.95)]" />;
+    case ArrowType.BLACK_HOLE:
+      return <Orbit className="w-4 h-4 text-purple-300 drop-shadow-[0_0_10px_rgba(126,34,206,0.95)]" />;
+    case ArrowType.INFINITY_GOD:
+      return <Sparkles className="w-4 h-4 text-yellow-100 drop-shadow-[0_0_12px_rgba(253,224,71,0.98)]" />;
     case ArrowType.NORMAL:
     default:
       return <Target className="w-4 h-4 text-slate-200" />;
@@ -394,6 +434,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   onMobileJump,
   onQuickShoot,
   onCycleSpecial,
+  onTriggerUltimate,
 }) => {
   const [dockOpen, setDockOpen] = useState(true);
   const hpPct = Math.max(0, Math.min(100, (snap.playerHp / Math.max(1, snap.playerMaxHp)) * 100));
@@ -448,6 +489,44 @@ export const GameHUD: React.FC<GameHUDProps> = ({
         />
       )}
 
+      {/* Subtle Biome Weather Overlays (Snowstorm, Sandstorm, Underwater, Multiverse) */}
+      {snap.weatherOverlay === 'snowstorm' && (
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(ellipse at center, transparent 42%, rgba(226,242,255,0.28) 100%), linear-gradient(180deg, rgba(240,249,255,0.16) 0%, transparent 45%, rgba(224,242,254,0.18) 100%)',
+          }}
+        />
+      )}
+      {snap.weatherOverlay === 'sandstorm' && (
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(ellipse at center, transparent 38%, rgba(217,119,6,0.28) 100%), linear-gradient(90deg, rgba(245,158,11,0.18) 0%, rgba(251,191,36,0.06) 50%, rgba(180,83,9,0.18) 100%)',
+          }}
+        />
+      )}
+      {snap.weatherOverlay === 'underwater' && (
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(ellipse at center, rgba(6,182,212,0.08) 40%, rgba(8,51,68,0.42) 100%), linear-gradient(180deg, rgba(34,211,238,0.16) 0%, transparent 40%, rgba(12,74,110,0.28) 100%)',
+          }}
+        />
+      )}
+      {snap.weatherOverlay === 'multiverse' && (
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(ellipse at center, transparent 48%, rgba(147,51,234,0.26) 85%, rgba(6,182,212,0.22) 100%)',
+          }}
+        />
+      )}
+
       {/* Projected enemy mini health bars */}
       {snap.enemyTags.map((tag) => {
         if (tag.isBoss) return null;
@@ -455,11 +534,13 @@ export const GameHUD: React.FC<GameHUDProps> = ({
         return (
           <div
             key={tag.id}
-            className="pointer-events-none absolute -translate-x-1/2 -translate-y-full"
-            style={{ left: `${tag.x}%`, top: `${tag.y}%` }}
+            className="pointer-events-none absolute -translate-x-1/2 -translate-y-full transition-opacity duration-200"
+            style={{ left: `${tag.x}%`, top: `${tag.y}%`, opacity: tag.stealthed ? 0.28 : 1 }}
           >
             <div className="text-[10px] font-bold tracking-wide text-white text-center drop-shadow-[0_1px_3px_rgba(0,0,0,0.98)] whitespace-nowrap mb-0.5 inline-flex items-center gap-0.5">
               {tag.shielded && <Shield className="w-2.5 h-2.5 text-fuchsia-300" />}
+              {tag.role === 'healer' && <span className="text-emerald-300 font-black">+</span>}
+              {tag.role === 'protector' && <span className="text-sky-300 font-black">◆</span>}
               <span>{tag.name}</span>
             </div>
             <div className="game-well w-16 h-1.5 rounded-xs overflow-hidden">
@@ -806,10 +887,13 @@ export const GameHUD: React.FC<GameHUDProps> = ({
         </div>
       )}
 
-      {/* Active Battle Energy Buff Readouts */}
-      {(snap.diamondShieldTimer > 0 || snap.rainStormTimer > 0) && (
+      {/* Active Battle Energy Buff & Environment Readouts */}
+      {(snap.diamondShieldTimer > 0 ||
+        snap.rainStormTimer > 0 ||
+        (snap.windForce ?? 0) !== 0 ||
+        ((snap.gravityScale ?? 1) !== 1)) && (
         <div
-          className={`pointer-events-none absolute left-1/2 -translate-x-1/2 flex items-center gap-1.5 lg:gap-2 ${
+          className={`pointer-events-none absolute left-1/2 -translate-x-1/2 flex items-center gap-1.5 lg:gap-2 flex-wrap justify-center ${
             snap.noticeText
               ? hasDualBoss
                 ? 'top-[132px] sm:top-[100px] lg:top-[198px]'
@@ -833,6 +917,28 @@ export const GameHUD: React.FC<GameHUDProps> = ({
             <div className="flex items-center gap-1 lg:gap-1.5 px-2 py-0.5 lg:px-3 lg:py-1 rounded-full bg-indigo-950/85 border border-cyan-300/80 text-cyan-100 text-[9px] lg:text-[11px] font-mono-num font-bold shadow-[0_0_12px_rgba(34,211,238,0.38)]">
               <Droplets className="w-3 h-3 lg:w-3.5 lg:h-3.5 text-sky-300" />
               <span>Rain {snap.rainStormTimer.toFixed(1)}s</span>
+            </div>
+          )}
+          {(snap.windForce ?? 0) !== 0 && (
+            <div className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-950/80 border border-sky-200/60 text-sky-100 text-[9px] lg:text-[11px] font-mono-num font-bold">
+              <Wind className="w-3 h-3 text-sky-300" />
+              <span>
+                {(snap.windForce ?? 0) < 0 ? '←' : '→'} Wind {Math.abs(snap.windForce ?? 0).toFixed(1)}
+              </span>
+            </div>
+          )}
+          {(snap.gravityScale ?? 1) !== 1 && (
+            <div className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-950/80 border border-cyan-300/60 text-cyan-100 text-[9px] lg:text-[11px] font-mono-num font-bold">
+              {snap.weatherOverlay === 'underwater' ? (
+                <Waves className="w-3 h-3 text-cyan-300" />
+              ) : (
+                <Orbit className="w-3 h-3 text-purple-300" />
+              )}
+              <span>
+                {snap.weatherOverlay === 'underwater'
+                  ? 'Underwater'
+                  : `Low-G ${Math.round((snap.gravityScale ?? 1) * 100)}%`}
+              </span>
             </div>
           )}
         </div>
@@ -883,6 +989,27 @@ export const GameHUD: React.FC<GameHUDProps> = ({
         onPointerDown={(e) => e.stopPropagation()}
         onPointerMove={(e) => e.stopPropagation()}
       >
+        <button
+          type="button"
+          disabled={snap.ultimateCharge < 100}
+          onPointerDown={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            onTriggerUltimate();
+          }}
+          className={`relative h-12 w-12 rounded-full flex flex-col items-center justify-center border transition-all touch-none ${
+            snap.ultimateCharge >= 100
+              ? 'bg-gradient-to-br from-amber-300 via-orange-500 to-rose-600 border-yellow-100 text-white shadow-[0_0_20px_rgba(255,215,0,0.85)] animate-pulse cursor-pointer active:translate-y-0.5'
+              : 'bg-slate-950/75 border-amber-400/35 text-slate-400 cursor-not-allowed'
+          }`}
+          aria-label="Ultimate Attack (U)"
+          title="Ultimate Barrage (U)"
+        >
+          <Crown className="w-4 h-4" />
+          <span className="text-[7px] font-display font-bold uppercase tracking-wider leading-none mt-0.5">
+            {snap.ultimateCharge >= 100 ? 'ULT' : `${snap.ultimateCharge}%`}
+          </span>
+        </button>
         <button
           type="button"
           onClick={onCycleSpecial}

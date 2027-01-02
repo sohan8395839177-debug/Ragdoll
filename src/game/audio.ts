@@ -8,12 +8,22 @@ export class SoundEngine {
   private musicBus: GainNode | null = null;
   private musicTimer: number | null = null;
   private musicNoteIdx = 0;
+  private musicMode: 'normal' | 'boss' | 'final' = 'normal';
   private muted = false;
   private adPaused = false;
   private backgroundPaused = false;
   private sfxVolume = 0.85;
   private musicVolume = 0.45;
   private lastDrawSound = 0;
+
+  public setBossMusicMode(mode: 'normal' | 'boss' | 'final'): void {
+    if (this.musicMode === mode) return;
+    this.musicMode = mode;
+    this.stopMusicLoop();
+    if (!this.muted && !this.adPaused && !this.backgroundPaused && this.musicVolume > 0.01) {
+      this.ensureMusicLoop();
+    }
+  }
 
   public isMuted(): boolean {
     return this.muted;
@@ -87,7 +97,8 @@ export class SoundEngine {
       this.sfxBus.gain.setTargetAtTime(silent ? 0 : this.sfxVolume, now, 0.03);
     }
     if (this.musicBus) {
-      this.musicBus.gain.setTargetAtTime(silent ? 0 : this.musicVolume * 0.14, now, 0.08);
+      const mult = this.musicMode === 'final' ? 0.2 : this.musicMode === 'boss' ? 0.17 : 0.14;
+      this.musicBus.gain.setTargetAtTime(silent ? 0 : this.musicVolume * mult, now, 0.08);
     }
   }
 
@@ -113,8 +124,12 @@ export class SoundEngine {
 
   private ensureMusicLoop(): void {
     if (this.musicTimer !== null || this.muted || this.adPaused || this.backgroundPaused || this.musicVolume <= 0.01 || !this.ctx || !this.musicBus) return;
-    // Soft medieval Dorian harp arpeggio loop (D3, F3, A3, C4, D4, C4, A3, G3)
-    const notes = [146.83, 174.61, 220.0, 261.63, 293.66, 261.63, 220.0, 196.0];
+    // Dynamic soundtrack: calm Dorian harp (normal), intense Phrygian war pulse (boss), apocalyptic Dragon-God symphony (final)
+    const normalNotes = [146.83, 174.61, 220.0, 261.63, 293.66, 261.63, 220.0, 196.0];
+    const bossNotes = [110.0, 116.54, 146.83, 164.81, 220.0, 164.81, 130.81, 116.54];
+    const finalNotes = [82.41, 123.47, 130.81, 164.81, 196.0, 155.56, 130.81, 110.0];
+    const notes = this.musicMode === 'final' ? finalNotes : this.musicMode === 'boss' ? bossNotes : normalNotes;
+    const intervalMs = this.musicMode === 'final' ? 320 : this.musicMode === 'boss' ? 460 : 1180;
     const playStep = () => {
       if (this.muted || this.adPaused || this.backgroundPaused || !this.ctx || !this.musicBus || this.ctx.state !== 'running') return;
       const now = this.ctx.currentTime;
@@ -123,37 +138,42 @@ export class SoundEngine {
 
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
-      osc.type = 'triangle';
+      osc.type = this.musicMode === 'final' ? 'sawtooth' : this.musicMode === 'boss' ? 'sawtooth' : 'triangle';
       osc.frequency.setValueAtTime(freq, now);
 
       const filter = this.ctx.createBiquadFilter();
       filter.type = 'lowpass';
-      filter.frequency.value = 780;
+      filter.frequency.value = this.musicMode === 'final' ? 1150 : this.musicMode === 'boss' ? 920 : 780;
 
+      const dur = this.musicMode === 'normal' ? 1.55 : this.musicMode === 'boss' ? 0.52 : 0.36;
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(0.55, now + 0.08);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.55);
+      gain.gain.linearRampToValueAtTime(this.musicMode === 'normal' ? 0.55 : 0.42, now + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
 
       osc.connect(filter).connect(gain).connect(this.musicBus);
       osc.start(now);
-      osc.stop(now + 1.65);
+      osc.stop(now + dur + 0.06);
 
-      // Warm root drone every 4 beats
+      // Sub-bass war drone / apocalyptic timpani hit
       if (this.musicNoteIdx % 4 === 1) {
         const drone = this.ctx.createOscillator();
         const dg = this.ctx.createGain();
-        drone.type = 'sine';
-        drone.frequency.setValueAtTime(73.42, now);
+        drone.type = this.musicMode === 'normal' ? 'sine' : 'triangle';
+        const bassFreq = this.musicMode === 'final' ? 55.0 : this.musicMode === 'boss' ? 65.41 : 73.42;
+        drone.frequency.setValueAtTime(bassFreq, now);
+        if (this.musicMode !== 'normal') {
+          drone.frequency.exponentialRampToValueAtTime(bassFreq * 0.68, now + 0.35);
+        }
         dg.gain.setValueAtTime(0.0001, now);
-        dg.gain.linearRampToValueAtTime(0.4, now + 0.45);
-        dg.gain.exponentialRampToValueAtTime(0.0001, now + 3.2);
+        dg.gain.linearRampToValueAtTime(this.musicMode === 'final' ? 0.65 : 0.45, now + 0.05);
+        dg.gain.exponentialRampToValueAtTime(0.0001, now + (this.musicMode === 'normal' ? 3.2 : 0.9));
         drone.connect(dg).connect(this.musicBus);
         drone.start(now);
-        drone.stop(now + 3.3);
+        drone.stop(now + (this.musicMode === 'normal' ? 3.3 : 0.95));
       }
     };
     playStep();
-    this.musicTimer = window.setInterval(playStep, 1180);
+    this.musicTimer = window.setInterval(playStep, intervalMs);
   }
 
   private stopMusicLoop(): void {

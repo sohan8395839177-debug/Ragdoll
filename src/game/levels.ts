@@ -1,5 +1,8 @@
 import { ArrowType, EnemyType, LevelDef } from './types';
 import { EXPANSION_LEVELS } from './levels_expansion';
+import { LEVELS_51_60 } from './levels_51_60';
+import { LEVELS_61_70 } from './levels_61_70';
+import { LEVELS_71_80 } from './levels_71_80';
 
 /**
  * Exactly 50 progressively challenging, visually distinct fantasy archery arenas across 8 worlds.
@@ -1475,4 +1478,7 @@ export const LEVELS: LevelDef[] = [
     ambientParticles: 'embers',
   },
   ...EXPANSION_LEVELS,
+  ...LEVELS_51_60,
+  ...LEVELS_61_70,
+  ...LEVELS_71_80,
 ];

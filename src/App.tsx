@@ -137,7 +137,7 @@ export default function App() {
   };
   const handleNextLevel = () => {
     const completedLevelId = snap?.levelId ?? 1;
-    const nextLevelId = Math.min(50, completedLevelId + 1);
+    const nextLevelId = Math.min(80, completedLevelId + 1);
     adManager.showLevelEndAdIfEligible({
       completedLevelId,
       nextLevelId,
@@ -276,6 +276,7 @@ export default function App() {
           onMobileJump={handleMobileJump}
           onQuickShoot={handleQuickShoot}
           onCycleSpecial={handleCycleSpecial}
+          onTriggerUltimate={() => engineRef.current?.triggerUltimateAttack()}
         />
       )}
 
@@ -396,7 +397,7 @@ export default function App() {
             />
           </div>
           <div className="relative mt-4 text-[11px] font-mono-num uppercase tracking-[0.22em] text-slate-400">
-            Entering 10 Worlds · 50 Levels
+            Entering 16 Worlds · 80 Levels
           </div>
         </div>
       )}

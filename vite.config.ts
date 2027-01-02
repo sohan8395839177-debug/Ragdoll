@@ -27,7 +27,7 @@ export default defineConfig(() => {
           name: 'Ragdoll Archers 3D – Epic Battle',
           short_name: 'Ragdoll 3D',
           description:
-            'A 3D physics-based ragdoll archery combat game featuring articulated warriors, realistic bow ballistics, 26 weapons, and 50 levels across 10 fantasy worlds.',
+            'A 3D physics-based ragdoll archery combat game featuring articulated warriors, realistic bow ballistics, 44 weapons, and 80 levels across 16 fantasy worlds.',
           theme_color: '#090D16',
           background_color: '#090D16',
           display: 'fullscreen',
@@ -98,7 +98,7 @@ export default defineConfig(() => {
           ],
         },
         devOptions: {
-          enabled: true,
+          enabled: false,
           type: 'module',
         },
       }),
@@ -138,6 +138,8 @@ export default defineConfig(() => {
       hmr: process.env.DISABLE_HMR !== 'true',
       // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
+      // Prevent Vite 8 forwardConsole from calling ws.send() when the HMR WebSocket is unavailable.
+      forwardConsole: false,
     },
   };
 });

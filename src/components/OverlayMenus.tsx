@@ -41,6 +41,9 @@ import {
   Video,
   Volume2,
   VolumeX,
+  Waves,
+  Wind,
+  Orbit,
   X,
   Zap,
 } from 'lucide-react';
@@ -241,6 +244,24 @@ const BOW_DISPLAY_NAMES: Record<ArrowType, string> = {
   [ArrowType.SHADOW]: 'Shadow Void Bow',
   [ArrowType.COSMIC]: 'Cosmic Star Bow',
   [ArrowType.GOD]: 'Supreme God Bow',
+  [ArrowType.SNIPER]: 'Long-Range Sniper Bow',
+  [ArrowType.ROCKET]: 'Ultimate Rocket Bow',
+  [ArrowType.ACID]: 'Toxic Acid Launcher',
+  [ArrowType.THUNDER]: 'Thunder Crossbow',
+  [ArrowType.GOLDEN_DRAGON]: 'Legendary Golden Bow',
+  [ArrowType.PLASMA]: 'Plasma Bow',
+  [ArrowType.HELLFIRE]: 'Hellfire Bow',
+  [ArrowType.CURSED]: 'Cursed Shadow Bow',
+  [ArrowType.DIVINE_LASER]: 'Divine Laser Bow',
+  [ArrowType.ULTIMATE_DRAGON]: 'Ultimate Dragon God Bow',
+  [ArrowType.WIND_BLADE]: 'Wind Blade Bow',
+  [ArrowType.MAGMA]: 'Magma Doom Bow',
+  [ArrowType.GLACIER]: 'Glacier Storm Bow',
+  [ArrowType.SOUL_REAPER]: 'Soul Reaper Bow',
+  [ArrowType.SANDSTORM]: 'Sandstorm Fury Bow',
+  [ArrowType.AQUA_TRIDENT]: 'Atlantis Trident Bow',
+  [ArrowType.BLACK_HOLE]: 'Black Hole Singularity Bow',
+  [ArrowType.INFINITY_GOD]: 'Infinity God Bow',
 };
 
 const UPGRADE_META: Array<{
@@ -375,6 +396,42 @@ function renderArrowGlyph(type: ArrowType) {
       return <Sparkles className="w-4 h-4 text-sky-300" />;
     case ArrowType.GOD:
       return <Crown className="w-4 h-4 text-[#FFE07D]" />;
+    case ArrowType.SNIPER:
+      return <Crosshair className="w-4 h-4 text-rose-300" />;
+    case ArrowType.ROCKET:
+      return <Bomb className="w-4 h-4 text-orange-300" />;
+    case ArrowType.ACID:
+      return <Skull className="w-4 h-4 text-lime-300" />;
+    case ArrowType.THUNDER:
+      return <Zap className="w-4 h-4 text-yellow-200" />;
+    case ArrowType.GOLDEN_DRAGON:
+      return <Crown className="w-4 h-4 text-[#FFD700]" />;
+    case ArrowType.PLASMA:
+      return <Zap className="w-4 h-4 text-cyan-300" />;
+    case ArrowType.HELLFIRE:
+      return <Flame className="w-4 h-4 text-orange-400" />;
+    case ArrowType.CURSED:
+      return <Skull className="w-4 h-4 text-fuchsia-300" />;
+    case ArrowType.DIVINE_LASER:
+      return <Sparkles className="w-4 h-4 text-yellow-200" />;
+    case ArrowType.ULTIMATE_DRAGON:
+      return <Crown className="w-4 h-4 text-amber-200" />;
+    case ArrowType.WIND_BLADE:
+      return <Wind className="w-4 h-4 text-sky-200" />;
+    case ArrowType.MAGMA:
+      return <Flame className="w-4 h-4 text-orange-500" />;
+    case ArrowType.GLACIER:
+      return <Snowflake className="w-4 h-4 text-cyan-100" />;
+    case ArrowType.SOUL_REAPER:
+      return <Skull className="w-4 h-4 text-violet-300" />;
+    case ArrowType.SANDSTORM:
+      return <Wind className="w-4 h-4 text-amber-300" />;
+    case ArrowType.AQUA_TRIDENT:
+      return <Waves className="w-4 h-4 text-cyan-300" />;
+    case ArrowType.BLACK_HOLE:
+      return <Orbit className="w-4 h-4 text-purple-300" />;
+    case ArrowType.INFINITY_GOD:
+      return <Sparkles className="w-4 h-4 text-yellow-100" />;
     default:
       return <Sparkles className="w-4 h-4 text-[#38BDF8]" />;
   }
@@ -447,15 +504,18 @@ function buildAchievements(snap: GameSnapshot): AchievementItem[] {
     { id: 'first_win', title: 'First Blood', desc: 'Clear Stage 1 to ignite your legend.', current: Math.min(1, levelsCleared), target: 1, icon: <Play className="w-5 h-5 text-[#38BDF8]" /> },
     { id: 'veteran_10', title: 'Seasoned Archer', desc: 'Conquer 10 unique stages.', current: Math.min(10, levelsCleared), target: 10, icon: <Target className="w-5 h-5 text-emerald-400" /> },
     { id: 'hero_25', title: 'Realm Conqueror', desc: 'Conquer 25 unique stages.', current: Math.min(25, levelsCleared), target: 25, icon: <Shield className="w-5 h-5 text-[#38BDF8]" /> },
-    { id: 'champion_50', title: 'Supreme Legend', desc: 'Conquer all 50 levels across 10 worlds.', current: Math.min(50, levelsCleared), target: 50, icon: <Trophy className="w-5 h-5 text-[#F5C451]" /> },
+    { id: 'champion_50', title: 'Supreme Legend', desc: 'Conquer 50 stages across the realms.', current: Math.min(50, levelsCleared), target: 50, icon: <Trophy className="w-5 h-5 text-[#F5C451]" /> },
+    { id: 'champion_60', title: 'Dark Dragon Slayer', desc: 'Conquer 60 levels & defeat THE DARK DRAGON KING.', current: Math.min(60, levelsCleared), target: 60, icon: <Crown className="w-5 h-5 text-[#FFD700]" /> },
+    { id: 'champion_70', title: 'Apocalypse Godslayer', desc: 'Conquer 70 levels & defeat THE IMMORTAL DARK DRAGON GOD.', current: Math.min(70, levelsCleared), target: 70, icon: <Crown className="w-5 h-5 text-amber-300" /> },
+    { id: 'champion_80', title: 'Infinity God Emperor', desc: 'Conquer all 80 levels & defeat THE INFINITY DARK GOD EMPEROR.', current: Math.min(80, levelsCleared), target: 80, icon: <Crown className="w-5 h-5 text-yellow-200" /> },
     { id: 'stars_30', title: 'Rising Star', desc: 'Earn 30 total stars across stages.', current: Math.min(30, totalStars), target: 30, icon: <Star className="w-5 h-5 text-[#F5C451] fill-[#F5C451]" /> },
     { id: 'stars_90', title: 'Golden Precision', desc: 'Earn 90 total stars.', current: Math.min(90, totalStars), target: 90, icon: <Star className="w-5 h-5 text-amber-300 fill-amber-300" /> },
     { id: 'worlds_1', title: 'World Liberator', desc: 'Fully clear any 1 complete world.', current: Math.min(1, worldsCleared), target: 1, icon: <Crown className="w-5 h-5 text-[#38BDF8]" /> },
-    { id: 'worlds_10', title: 'Sovereign of Ten', desc: 'Clear all 10 fantasy worlds.', current: Math.min(10, worldsCleared), target: 10, icon: <Crown className="w-5 h-5 text-[#F5C451]" /> },
+    { id: 'worlds_10', title: 'Sovereign of Sixteen', desc: 'Clear all 16 fantasy worlds.', current: Math.min(16, worldsCleared), target: 16, icon: <Crown className="w-5 h-5 text-[#F5C451]" /> },
     { id: 'arsenal_16', title: 'Weapon Collector', desc: 'Unlock 16 weapons in the Forge.', current: Math.min(16, weaponsOwned), target: 16, icon: <Sword className="w-5 h-5 text-orange-400" /> },
     { id: 'arsenal_all', title: 'Master of Arms', desc: `Unlock all ${ARROW_ORDER.length} bows & weapons.`, current: Math.min(ARROW_ORDER.length, weaponsOwned), target: ARROW_ORDER.length, icon: <Sparkles className="w-5 h-5 text-fuchsia-400" /> },
     { id: 'skins_all', title: 'Royal Armory', desc: `Unlock all ${PLAYER_SKINS.length} 3D hero armor skins.`, current: Math.min(PLAYER_SKINS.length, skinsOwned), target: PLAYER_SKINS.length, icon: <Award className="w-5 h-5 text-[#38BDF8]" /> },
-    { id: 'upgrade_max', title: 'Peak Power', desc: 'Upgrade any hero stat to level 6.', current: Math.min(6, maxUpgradeLv), target: 6, icon: <Zap className="w-5 h-5 text-emerald-400" /> },
+    { id: 'upgrade_max', title: 'Peak Power', desc: 'Upgrade any hero stat to level 14.', current: Math.min(14, maxUpgradeLv), target: 14, icon: <Zap className="w-5 h-5 text-emerald-400" /> },
     { id: 'gold_hoarder', title: 'Warlord Treasury', desc: 'Hold 1,000 gold coins at once.', current: Math.min(1000, snap.coins), target: 1000, icon: <Coins className="w-5 h-5 text-[#F5C451]" /> },
     { id: 'daily_7', title: 'Iron Streak', desc: 'Reach a 7-day daily reward streak.', current: Math.min(7, bestStreak), target: 7, icon: <Gift className="w-5 h-5 text-rose-400" /> },
   ];
@@ -573,7 +633,7 @@ export const OverlayMenus: React.FC<OverlayMenusProps> = ({
             <div className="float-3d inline-flex items-center gap-2 px-3 py-1 lg:px-4 lg:py-1.5 rounded-full bg-gradient-to-r from-[#1E3A8A]/90 via-[#1D4ED8]/85 to-[#0F172A]/90 border border-[#7DD3FC]/55 shadow-[0_4px_0_rgba(12,26,64,0.9),0_10px_22px_rgba(0,0,0,0.55)] mb-2 lg:mb-4">
               <span className="w-2 h-2 lg:w-2.5 lg:h-2.5 rounded-full bg-[#FFE07D] shadow-[0_0_10px_#F5C451]" />
               <span className="font-mono-num text-[9px] lg:text-[11px] font-bold uppercase tracking-[0.2em] lg:tracking-[0.26em] text-sky-100 whitespace-nowrap">
-                50 Levels · 10 Worlds · 3D Edition
+                80 Levels · 16 Worlds · 3D Edition
               </span>
             </div>
 
@@ -682,7 +742,7 @@ export const OverlayMenus: React.FC<OverlayMenusProps> = ({
                       Worlds
                     </div>
                     <div className="font-mono-num text-[9px] lg:text-[10px] text-sky-300 font-semibold truncate">
-                      {totalCleared}/50 Maps
+                      {totalCleared}/80 Maps
                     </div>
                   </div>
                 </button>
@@ -858,7 +918,7 @@ export const OverlayMenus: React.FC<OverlayMenusProps> = ({
           </button>
 
           <h2 className="font-display text-xl sm:text-3xl font-bold uppercase tracking-wider text-white">
-            10 Worlds · <span className="text-[#FFE07D]">50 Levels</span>
+            16 Worlds · <span className="text-[#FFE07D]">80 Levels</span>
           </h2>
 
           <div className="text-xs font-mono-num font-bold text-slate-200 hidden sm:flex items-center gap-3 game-glass px-3.5 py-2 rounded-lg">
@@ -1398,10 +1458,10 @@ export const OverlayMenus: React.FC<OverlayMenusProps> = ({
         <div className="game-scroll flex-1 overflow-y-auto max-w-5xl w-full mx-auto grid grid-cols-1 md:grid-cols-2 gap-3.5 pb-6 pr-1">
           {UPGRADE_META.map((u) => {
             const lv = snap.saveData.upgrades[u.key];
-            const maxed = lv >= 6;
+            const maxed = lv >= 14;
             const cost = getUpgradeCost(lv);
             const canAfford = snap.coins >= cost;
-            const pct = (lv / 6) * 100;
+            const pct = (lv / 14) * 100;
 
             return (
               <div key={u.key} className="game-glass clip-game-sm panel-enter p-4 flex flex-col justify-between gap-3">
@@ -1422,7 +1482,7 @@ export const OverlayMenus: React.FC<OverlayMenusProps> = ({
                     <div className="h-full transition-all duration-300 rounded-full" style={{ width: `${pct}%`, background: `linear-gradient(90deg, ${u.accent}, #FFE07D)` }} />
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="font-mono-num text-xs text-slate-400">{lv}/6 Upgrades</span>
+                    <span className="font-mono-num text-xs text-slate-400">{lv}/14 Upgrades</span>
                     <button
                       type="button"
                       disabled={maxed || !canAfford}
@@ -1971,9 +2031,14 @@ export const OverlayMenus: React.FC<OverlayMenusProps> = ({
             </h2>
 
             {isVictory && isFinalLevel && (
-              <p className="mt-1.5 text-[11px] text-[#FFE07D] font-semibold">
-                All 50 levels across 10 worlds are conquered!
-              </p>
+              <div className="mt-1.5 flex flex-col items-center gap-1.5">
+                <p className="text-[11px] text-[#FFE07D] font-bold">
+                  THE INFINITY DARK GOD EMPEROR DEFEATED! All 80 levels conquered!
+                </p>
+                <div className="px-2.5 py-1 rounded-full border border-[#FFD700]/80 bg-gradient-to-r from-amber-500/25 via-yellow-400/20 to-orange-500/25 text-[10px] font-display font-bold uppercase tracking-wider text-[#FFF3B0] shadow-[0_0_16px_rgba(255,215,0,0.35)]">
+                  ★ Level 81 Unlocked · Infinity Weapon &amp; God Emperor Armor ★
+                </div>
+              </div>
             )}
             {isVictory && !snap.isFirstClear && (
               <p className="mt-1 text-[10px] text-slate-400">Replay clear · Reduced replay coins</p>

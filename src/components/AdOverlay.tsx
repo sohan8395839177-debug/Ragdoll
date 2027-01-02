@@ -46,7 +46,7 @@ const SPONSOR_CARDS = [
   },
   {
     eyebrow: 'Ad placeholder (Test Mode)',
-    title: '50-Stage Epic Campaign',
+    title: '80-Stage Epic Campaign',
     desc: 'Gameplay and audio pause cleanly during this break and resume automatically.',
     accent: '#38BDF8',
     glow: 'rgba(56,189,248,0.34)',

@@ -146,6 +146,24 @@ const DEFAULT_SAVE: SaveData = {
     [ArrowType.SHADOW]: 0,
     [ArrowType.COSMIC]: 0,
     [ArrowType.GOD]: 0,
+    [ArrowType.SNIPER]: 0,
+    [ArrowType.ROCKET]: 0,
+    [ArrowType.ACID]: 0,
+    [ArrowType.THUNDER]: 0,
+    [ArrowType.GOLDEN_DRAGON]: 0,
+    [ArrowType.PLASMA]: 0,
+    [ArrowType.HELLFIRE]: 0,
+    [ArrowType.CURSED]: 0,
+    [ArrowType.DIVINE_LASER]: 0,
+    [ArrowType.ULTIMATE_DRAGON]: 0,
+    [ArrowType.WIND_BLADE]: 0,
+    [ArrowType.MAGMA]: 0,
+    [ArrowType.GLACIER]: 0,
+    [ArrowType.SOUL_REAPER]: 0,
+    [ArrowType.SANDSTORM]: 0,
+    [ArrowType.AQUA_TRIDENT]: 0,
+    [ArrowType.BLACK_HOLE]: 0,
+    [ArrowType.INFINITY_GOD]: 0,
   },
   muted: false,
   showTrajectory: true,
@@ -297,7 +315,7 @@ export class RagdollArchersEngine {
   private activePlatforms: PlatformDef[] = [];
   private platformBasePos: Array<{ x: number; y: number }> = [];
   private activeShields: Array<{ x: number; y: number; width: number; height: number; hp: number; maxHp: number; alive: boolean; mesh: THREE.Group }> = [];
-  private activeTraps: Array<{ x: number; y: number; baseX: number; baseY: number; axis: 'x' | 'y'; range: number; speed: number; radius: number; phase: number; mesh: THREE.Group }> = [];
+  private activeTraps: Array<{ x: number; y: number; baseX: number; baseY: number; axis: 'x' | 'y'; range: number; speed: number; radius: number; phase: number; kind?: 'blade' | 'fire_orb' | 'spike' | 'electric' | 'laser' | 'dark_magic'; mesh: THREE.Group }> = [];
   private activeVents: Array<{ platformIndex: number; mesh: THREE.Mesh; timer: number; warning: boolean }> = [];
   private fallingHazards: Array<{ x: number; y: number; vy: number; radius: number; mesh: THREE.Mesh }> = [];
   private flyingApples: FlyingApple[] = [];
@@ -332,11 +350,15 @@ export class RagdollArchersEngine {
   private adPaused = false;
   private currentWaveIndex = 0;
   private waveTransitionTimer = 0;
+  private activeWindForce = 0;
+  private activeGravityScale = 1;
+  private baseLavaY = -7.8;
   private lightningTimer = 3.8;
   private slowMoTimer = 0;
   private critFlashKey = 0;
   private lightningFlashKey = 0;
   private victoryCelebrationTimer = 0;
+  private ultimateCharge = 0;
   private headshots = 0;
   private arrowsFired = 0;
   private arrowsHit = 0;
@@ -636,6 +658,7 @@ export class RagdollArchersEngine {
     else if (e.code === 'Equal') this.selectArrow(ARROW_ORDER[11]);
     else if (e.code === 'KeyB') this.selectArrow(ARROW_ORDER[12]);
     else if (e.code === 'KeyN' && ARROW_ORDER[13]) this.selectArrow(ARROW_ORDER[13]);
+    else if (e.code === 'KeyU') this.triggerUltimateAttack();
   };
 
   private handleKeyUp = (e: KeyboardEvent) => {
@@ -810,6 +833,9 @@ export class RagdollArchersEngine {
         this.player.drawCharge = 0;
       }
       this.trajectoryLine.visible = false;
+      this.sound.setBossMusicMode('normal');
+    } else {
+      this.syncBossMusicMode();
     }
     this.pushSnapshot(true);
   }
@@ -1045,6 +1071,60 @@ export class RagdollArchersEngine {
     this.pushSnapshot(true);
   }
 
+  public triggerUltimateAttack(): void {
+    this.sound.unlock();
+    if (this.phase !== GamePhase.PLAYING || !this.player || this.player.body.isRagdoll) return;
+    if (this.ultimateCharge < 100) return;
+
+    this.ultimateCharge = 0;
+    const living = this.enemies.filter((en) => en.alive);
+    const origin = this.player.body.getBowTipOrigin(this.player.aimAngle);
+    const ultType =
+      this.saveData.unlockedArrows.includes(ArrowType.INFINITY_GOD)
+        ? ArrowType.INFINITY_GOD
+        : this.saveData.unlockedArrows.includes(ArrowType.ULTIMATE_DRAGON)
+          ? ArrowType.ULTIMATE_DRAGON
+          : ArrowType.GOD;
+    const volleyCount = 7;
+
+    this.sound.playBossRoar();
+    this.sound.playElectric();
+    this.slowMoTimer = Math.max(this.slowMoTimer, 0.55);
+    this.critFlashKey++;
+    this.lightningFlashKey++;
+    this.shakeIntensity = Math.max(this.shakeIntensity, 0.85);
+    this.particles.spawnShockwaveRing(origin.x, origin.y, 0, 5.5, 0xffd700, 0.45);
+    this.particles.spawnBurst(origin.x, origin.y, 0, 0xffd700, 26, 9, 0.2, -3, 0.7);
+    this.showNotice('★ ULTIMATE BARRAGE UNLEASHED! ★');
+
+    for (let k = 0; k < volleyCount; k++) {
+      let ang = -0.35 + (k / (volleyCount - 1)) * 0.9;
+      let startX = origin.x + (k - 3) * 0.45;
+      let startY = origin.y + 4.8 + Math.abs(k - 3) * 0.6;
+      if (living.length > 0) {
+        const target = living[k % living.length];
+        const tc = target.body.getCenterPosition();
+        const dx = tc.x - startX;
+        const dy = tc.y - startY;
+        ang = Math.atan2(dy, dx);
+        this.particles.spawnLightningBolt(startX, startY + 2.4, startX, startY, 0xffd700);
+      }
+      const speed = 34 + (k % 2) * 3;
+      const baseDmg = this.player.baseDamage * 2.1;
+      this.spawnProjectile(
+        startX,
+        startY,
+        Math.cos(ang) * speed,
+        Math.sin(ang) * speed,
+        'player',
+        ultType,
+        baseDmg,
+        24
+      );
+    }
+    this.pushSnapshot(true);
+  }
+
   public setMobileMove(dir: number): void {
     this.mobileMove = Math.max(-1, Math.min(1, dir));
   }
@@ -1062,7 +1142,7 @@ export class RagdollArchersEngine {
   public buyUpgrade(key: keyof UpgradeState): void {
     this.sound.unlock();
     const level = this.saveData.upgrades[key];
-    if (level >= 6) return;
+    if (level >= 14) return;
     const cost = getUpgradeCost(level);
     if (this.saveData.coins < cost) return;
     this.saveData.coins -= cost;
@@ -1215,6 +1295,9 @@ export class RagdollArchersEngine {
     this.env = buildArenaEnvironment(level, this.textures);
     this.scene.add(this.env.group);
     this.particles.setupAmbient(level.ambientParticles ?? null);
+    this.activeWindForce = level.windForce ?? 0;
+    this.activeGravityScale = level.gravityScale ?? 1;
+    this.baseLavaY = this.env.lavaMesh ? this.env.lavaMesh.position.y : -7.8;
 
     // Register runtime destructible shields (Castle Defense)
     this.activeShields = (level.shields ?? []).map((s, idx) => ({
@@ -1224,7 +1307,7 @@ export class RagdollArchersEngine {
       mesh: this.env!.shieldGroups[idx],
     }));
 
-    // Register runtime moving traps (Ancient Temple)
+    // Register runtime moving traps (blades, fire orbs, spikes)
     this.activeTraps = (level.traps ?? []).map((t, idx) => ({
       x: t.x,
       y: t.y,
@@ -1235,6 +1318,7 @@ export class RagdollArchersEngine {
       speed: t.speed,
       radius: t.radius,
       phase: t.phase ?? 0,
+      kind: t.kind ?? 'blade',
       mesh: this.env!.trapGroups[idx],
     }));
 
@@ -1268,6 +1352,7 @@ export class RagdollArchersEngine {
       this.player.reset(level.playerSpawn.x, level.playerSpawn.y, this.saveData.upgrades);
       this.player.applySkin(skinSpec);
     }
+    this.player.body.gravityScale = this.activeGravityScale;
 
     // Ensure selected arrow is valid, unlocked, and has ammo
     const selSpec = ARROW_SPECS[this.player.selectedArrow];
@@ -1294,6 +1379,7 @@ export class RagdollArchersEngine {
     const initialSpawns = level.waves && level.waves.length > 0 ? level.waves[0].enemies : level.enemies;
     for (const eDef of initialSpawns) {
       const en = new EnemyAI(eDef, this.textures.contactShadow);
+      en.body.gravityScale = this.activeGravityScale;
       this.enemies.push(en);
       this.scene.add(en.visual.group);
     }
@@ -1314,6 +1400,7 @@ export class RagdollArchersEngine {
     this.victoryDoubleClaimed = false;
     this.reviveUsedThisLevel = false;
     this.victoryCelebrationTimer = 0;
+    this.ultimateCharge = 0;
     this.headshots = 0;
     this.arrowsFired = 0;
     this.arrowsHit = 0;
@@ -1337,6 +1424,9 @@ export class RagdollArchersEngine {
       } else {
         this.showNotice(`${level.name} — ${level.objective}`);
       }
+      this.syncBossMusicMode();
+    } else {
+      this.sound.setBossMusicMode('normal');
     }
     this.pushSnapshot(true);
   }
@@ -1849,24 +1939,28 @@ export class RagdollArchersEngine {
 
     const c = en.body.getCenterPosition();
     this.particles.spawnBurst(c.x, c.y, 0, 0xf2c94c, 10, 6.5, 0.12, -14, 0.6);
+    this.ultimateCharge = Math.min(100, this.ultimateCharge + 20);
 
     if (en.type === 'boss') {
-      this.hitStopTimer = en.isDragonBoss ? 0.16 : 0.11;
-      this.slowMoTimer = en.bossVariant === 'apocalypse' ? 0.95 : 0.45;
+      const isFinalDragon = en.bossVariant === 'immortal_dark_dragon_god';
+      this.hitStopTimer = isFinalDragon ? 0.22 : en.isDragonBoss ? 0.16 : 0.11;
+      this.slowMoTimer =
+        isFinalDragon ? 1.25 : en.bossVariant === 'apocalypse' ? 0.95 : 0.45;
       this.critFlashKey++;
-      this.shakeIntensity = en.isDragonBoss ? 1.35 : 0.95;
-      this.particles.spawnExplosion(c.x, c.y, 0, en.isDragonBoss ? 5.8 : 4.5);
-      if (en.isDragonBoss) {
+      this.shakeIntensity = isFinalDragon ? 1.65 : en.isDragonBoss ? 1.35 : 0.95;
+      this.particles.spawnExplosion(c.x, c.y, 0, isFinalDragon ? 6.8 : en.isDragonBoss ? 5.8 : 4.5);
+      if (en.isDragonBoss || isFinalDragon) {
         this.sound.playBossRoar();
         this.particles.spawnFireworks(c.x, c.y + 1.5);
         this.particles.spawnExplosion(c.x - 2.2, c.y + 1.2, 0, 3.8);
         this.particles.spawnExplosion(c.x + 2.2, c.y + 1.0, 0, 3.8);
-        if (en.bossVariant === 'apocalypse') {
-          this.particles.spawnLightningBolt(c.x - 3, c.y + 10, c.x, c.y, 0xe879f9);
-          this.particles.spawnLightningBolt(c.x + 3, c.y + 10, c.x, c.y, 0xfde047);
+        if (en.bossVariant === 'apocalypse' || isFinalDragon) {
+          this.particles.spawnLightningBolt(c.x - 3, c.y + 10, c.x, c.y, isFinalDragon ? 0xffd700 : 0xe879f9);
+          this.particles.spawnLightningBolt(c.x + 3, c.y + 10, c.x, c.y, isFinalDragon ? 0xef4444 : 0xfde047);
           this.lightningFlashKey++;
         }
       }
+      this.syncBossMusicMode();
     }
   }
 
@@ -1935,7 +2029,10 @@ export class RagdollArchersEngine {
         }
       }
 
-      a.vy += GRAVITY * spec.gravityMultiplier * dt;
+      const windMult =
+        a.type === ArrowType.WIND_BLADE || a.type === ArrowType.INFINITY_GOD ? 0.45 : 1.0;
+      a.vx += this.activeWindForce * windMult * dt;
+      a.vy += GRAVITY * spec.gravityMultiplier * this.activeGravityScale * dt;
       a.x += a.vx * dt;
       a.y += a.vy * dt;
       a.mesh.position.set(a.x, a.y, a.z);
@@ -2028,14 +2125,32 @@ export class RagdollArchersEngine {
                 a.type === ArrowType.HEAVY ||
                 a.type === ArrowType.AXE ||
                 a.type === ArrowType.SWORD ||
-                a.type === ArrowType.GOD;
+                a.type === ArrowType.GOD ||
+                a.type === ArrowType.ROCKET ||
+                a.type === ArrowType.GOLDEN_DRAGON ||
+                a.type === ArrowType.HELLFIRE ||
+                a.type === ArrowType.ULTIMATE_DRAGON ||
+                a.type === ArrowType.MAGMA ||
+                a.type === ArrowType.GLACIER ||
+                a.type === ArrowType.BLACK_HOLE ||
+                a.type === ArrowType.INFINITY_GOD;
               const speedFactor = Math.hypot(a.vx, a.vy) / 30;
               const knockMult = isHeavy
                 ? 1.9
-                : a.type === ArrowType.DRAGON || a.type === ArrowType.COSMIC || a.type === ArrowType.EMPEROR
+                : a.type === ArrowType.DRAGON ||
+                    a.type === ArrowType.COSMIC ||
+                    a.type === ArrowType.EMPEROR ||
+                    a.type === ArrowType.THUNDER ||
+                    a.type === ArrowType.PLASMA ||
+                    a.type === ArrowType.CURSED ||
+                    a.type === ArrowType.DIVINE_LASER ||
+                    a.type === ArrowType.WIND_BLADE ||
+                    a.type === ArrowType.SOUL_REAPER ||
+                    a.type === ArrowType.SANDSTORM ||
+                    a.type === ArrowType.AQUA_TRIDENT
                   ? 1.55
-                  : a.type === ArrowType.BULLET
-                    ? 1.25
+                  : a.type === ArrowType.BULLET || a.type === ArrowType.SNIPER
+                    ? 1.3
                     : 1.0;
               en.body.applyImpulse(
                 hit.nodeIndex,
@@ -2053,6 +2168,7 @@ export class RagdollArchersEngine {
                 } else {
                   this.comboCount++;
                   this.comboTimer = 4.2;
+                  this.ultimateCharge = Math.min(100, this.ultimateCharge + 12);
 
                   if (isHead) {
                     this.headshots++;
@@ -2094,32 +2210,184 @@ export class RagdollArchersEngine {
                     this.particles.spawnLightningBolt(hit.hitX, hit.hitY + 6.2, hit.hitX, hit.hitY, 0xffd700);
                     this.triggerExplosion(hit.hitX, hit.hitY, 4.0, a.damage * 0.62, 22, 'player');
                   }
-                  if (a.type === ArrowType.ELECTRIC || a.type === ArrowType.EMPEROR || a.type === ArrowType.LASER) {
-                    en.shockTimer = 2.6;
+                  if (a.type === ArrowType.SNIPER) {
+                    this.particles.spawnBurst(hit.hitX, hit.hitY, 0, 0xfda4af, 14, 7.2, 0.14);
+                    this.spawnDamagePopup(hit.hitX, hit.hitY + 0.9, 'PIERCE!', '#fda4af', isHead);
+                  }
+                  if (a.type === ArrowType.ROCKET) {
+                    this.triggerExplosion(hit.hitX, hit.hitY, 4.2, a.damage * 0.65, 22, 'player');
+                    this.particles.spawnBurst(hit.hitX, hit.hitY, 0, 0xff6b22, 22, 7.8, 0.18, 2.2, 0.8);
+                    this.pendingChainBlasts.push({ x: hit.hitX + 1.2, y: hit.hitY + 0.3, timer: 0.18, radius: 2.8, damage: a.damage * 0.35 });
+                    this.pendingChainBlasts.push({ x: hit.hitX - 1.2, y: hit.hitY + 0.3, timer: 0.3, radius: 2.8, damage: a.damage * 0.35 });
+                  }
+                  if (a.type === ArrowType.ACID) {
+                    en.poisonTimer = Math.max(en.poisonTimer, 6.5);
+                    this.poisonClouds.push({ x: hit.hitX, y: hit.hitY, life: 5.0, tickTimer: 0.4 });
+                    this.particles.spawnBurst(hit.hitX, hit.hitY, 0, 0xa3e635, 18, 5.2, 0.24, 1.5, 0.9);
+                  }
+                  if (a.type === ArrowType.GOLDEN_DRAGON) {
+                    en.burnTimer = 6.0;
+                    en.shockTimer = 3.2;
+                    this.sound.playElectric();
+                    this.particles.spawnLightningBolt(hit.hitX, hit.hitY + 6.8, hit.hitX, hit.hitY, 0xffd700);
+                    this.particles.spawnBurst(hit.hitX, hit.hitY, 0, 0xffd700, 24, 8.2, 0.2, 1.8, 0.85);
+                    this.triggerExplosion(hit.hitX, hit.hitY, 4.5, a.damage * 0.72, 24, 'player');
+                  }
+                  if (a.type === ArrowType.PLASMA) {
+                    en.shockTimer = Math.max(en.shockTimer, 2.8);
+                    this.sound.playElectric();
+                    this.particles.spawnShockwaveRing(hit.hitX, hit.hitY, 0, 2.4, 0x38bdf8, 0.32);
+                    this.particles.spawnBurst(hit.hitX, hit.hitY, 0, 0x06b6d4, 18, 7.2, 0.16, 0.8, 0.7);
+                  }
+                  if (a.type === ArrowType.HELLFIRE) {
+                    en.burnTimer = Math.max(en.burnTimer, 6.5);
+                    this.triggerExplosion(hit.hitX, hit.hitY, 4.4, a.damage * 0.68, 22, 'player');
+                    this.particles.spawnBurst(hit.hitX, hit.hitY, 0, 0xff4500, 24, 8.0, 0.2, 2.5, 0.85);
+                    this.pendingChainBlasts.push({ x: hit.hitX + 1.4, y: hit.hitY + 0.2, timer: 0.16, radius: 2.8, damage: a.damage * 0.35 });
+                    this.pendingChainBlasts.push({ x: hit.hitX - 1.4, y: hit.hitY + 0.2, timer: 0.28, radius: 2.8, damage: a.damage * 0.35 });
+                  }
+                  if (a.type === ArrowType.CURSED) {
+                    en.poisonTimer = Math.max(en.poisonTimer, 6.5);
+                    en.shieldActive = false;
+                    this.particles.spawnShockwaveRing(hit.hitX, hit.hitY, 0, 3.0, 0xc026d3, 0.38);
+                    this.particles.spawnBurst(hit.hitX, hit.hitY, 0, 0xa855f7, 20, 6.4, 0.22, 1.4, 0.8);
+                    this.spawnDamagePopup(hit.hitX, hit.hitY + 0.9, 'CURSED!', '#e879f9', isHead);
+                  }
+                  if (a.type === ArrowType.ULTIMATE_DRAGON) {
+                    en.burnTimer = 7.0;
+                    en.shockTimer = 4.0;
+                    en.shieldActive = false;
+                    this.sound.playElectric();
+                    this.particles.spawnLightningBolt(hit.hitX, hit.hitY + 8.0, hit.hitX, hit.hitY, 0xffd700);
+                    this.particles.spawnLightningBolt(hit.hitX + 0.6, hit.hitY + 7.5, hit.hitX, hit.hitY, 0xff2a00);
+                    this.particles.spawnBurst(hit.hitX, hit.hitY, 0, 0xffd700, 28, 9.2, 0.22, 2.0, 0.9);
+                    this.triggerExplosion(hit.hitX, hit.hitY, 5.2, a.damage * 0.82, 26, 'player');
+                    this.pendingChainBlasts.push({ x: hit.hitX + 1.8, y: hit.hitY + 0.4, timer: 0.16, radius: 3.2, damage: a.damage * 0.42 });
+                    this.pendingChainBlasts.push({ x: hit.hitX - 1.8, y: hit.hitY + 0.4, timer: 0.28, radius: 3.2, damage: a.damage * 0.42 });
+                  }
+                  if (a.type === ArrowType.WIND_BLADE) {
+                    this.particles.spawnShockwaveRing(hit.hitX, hit.hitY, 0, 3.2, 0xbae6fd, 0.34);
+                    this.particles.spawnBurst(hit.hitX, hit.hitY, 0, 0xe0f2fe, 18, 8.8, 0.14, 0.8, 0.6);
+                    en.body.applyImpulse(hit.nodeIndex, (a.vx >= 0 ? 1 : -1) * 16, 6.5, 0);
+                  }
+                  if (a.type === ArrowType.MAGMA) {
+                    en.burnTimer = Math.max(en.burnTimer, 7.0);
+                    this.triggerExplosion(hit.hitX, hit.hitY, 4.6, a.damage * 0.72, 24, 'player');
+                    this.particles.spawnBurst(hit.hitX, hit.hitY, 0, 0xf97316, 26, 8.4, 0.22, 2.6, 0.9);
+                    this.pendingChainBlasts.push({ x: hit.hitX + 1.5, y: hit.hitY + 0.2, timer: 0.18, radius: 3.0, damage: a.damage * 0.38 });
+                  }
+                  if (a.type === ArrowType.GLACIER) {
+                    en.freezeTimer = Math.max(en.freezeTimer, 5.2);
+                    this.sound.playIceShatter();
+                    this.particles.spawnShockwaveRing(hit.hitX, hit.hitY, 0, 3.8, 0x7dd3fc, 0.4);
+                    this.particles.spawnBurst(hit.hitX, hit.hitY, 0, 0xe0f2fe, 22, 7.4, 0.18, -3, 0.75);
+                  }
+                  if (a.type === ArrowType.SOUL_REAPER) {
+                    en.poisonTimer = Math.max(en.poisonTimer, 7.0);
+                    en.shieldActive = false;
+                    this.particles.spawnShockwaveRing(hit.hitX, hit.hitY, 0, 3.4, 0x8b5cf6, 0.4);
+                    this.particles.spawnBurst(hit.hitX, hit.hitY, 0, 0x6d28d9, 22, 6.8, 0.22, 1.8, 0.85);
+                    if (this.player) {
+                      this.player.hp = Math.min(this.player.maxHp, this.player.hp + 10);
+                    }
+                  }
+                  if (a.type === ArrowType.SANDSTORM) {
+                    en.shockTimer = Math.max(en.shockTimer, 2.5);
+                    this.particles.spawnShockwaveRing(hit.hitX, hit.hitY, 0, 4.0, 0xf59e0b, 0.42);
+                    this.particles.spawnBurst(hit.hitX, hit.hitY, 0, 0xfbbf24, 24, 7.5, 0.24, 1.4, 0.85);
+                  }
+                  if (a.type === ArrowType.AQUA_TRIDENT) {
+                    en.shockTimer = Math.max(en.shockTimer, 2.8);
+                    this.sound.playElectric();
+                    this.particles.spawnShockwaveRing(hit.hitX, hit.hitY, 0, 3.6, 0x06b6d4, 0.36);
+                    this.particles.spawnLightningBolt(hit.hitX, hit.hitY + 6.0, hit.hitX, hit.hitY, 0x22d3ee);
+                  }
+                  if (a.type === ArrowType.BLACK_HOLE) {
+                    this.sound.playBossRoar();
+                    this.particles.spawnShockwaveRing(hit.hitX, hit.hitY, 0, 6.5, 0x7e22ce, 0.55);
+                    this.particles.spawnBurst(hit.hitX, hit.hitY, 0, 0x3b0764, 30, 6.5, 0.26, 0, 0.95);
+                    // Pull living enemies inward toward singularity before imploding!
+                    for (const other of this.enemies) {
+                      if (!other.alive) continue;
+                      const oc = other.body.getCenterPosition();
+                      const dx = hit.hitX - oc.x;
+                      const dy = hit.hitY - oc.y;
+                      const d = Math.hypot(dx, dy);
+                      if (d > 0.2 && d <= 10.5) {
+                        other.body.applyImpulse(1, (dx / d) * 26, (dy / d) * 18 + 4, 0);
+                      }
+                    }
+                    this.triggerExplosion(hit.hitX, hit.hitY, 5.6, a.damage * 0.85, 18, 'player');
+                    this.pendingChainBlasts.push({ x: hit.hitX, y: hit.hitY, timer: 0.24, radius: 4.2, damage: a.damage * 0.5 });
+                  }
+                  if (a.type === ArrowType.INFINITY_GOD) {
+                    en.burnTimer = 8.0;
+                    en.shockTimer = 4.5;
+                    en.shieldActive = false;
+                    this.sound.playElectric();
+                    this.lightningFlashKey++;
+                    this.particles.spawnLightningBolt(hit.hitX - 0.8, hit.hitY + 9.0, hit.hitX, hit.hitY, 0xfef08a);
+                    this.particles.spawnLightningBolt(hit.hitX + 0.8, hit.hitY + 9.0, hit.hitX, hit.hitY, 0x38bdf8);
+                    this.particles.spawnShockwaveRing(hit.hitX, hit.hitY, 0, 6.8, 0xfde047, 0.52);
+                    this.particles.spawnBurst(hit.hitX, hit.hitY, 0, 0xfef08a, 34, 10.5, 0.24, 2.2, 0.95);
+                    this.triggerExplosion(hit.hitX, hit.hitY, 6.0, a.damage * 0.95, 28, 'player');
+                    this.pendingChainBlasts.push({ x: hit.hitX + 2.2, y: hit.hitY + 0.4, timer: 0.14, radius: 3.6, damage: a.damage * 0.48 });
+                    this.pendingChainBlasts.push({ x: hit.hitX - 2.2, y: hit.hitY + 0.4, timer: 0.26, radius: 3.6, damage: a.damage * 0.48 });
+                  }
+                  if (
+                    a.type === ArrowType.ELECTRIC ||
+                    a.type === ArrowType.EMPEROR ||
+                    a.type === ArrowType.LASER ||
+                    a.type === ArrowType.THUNDER ||
+                    a.type === ArrowType.DIVINE_LASER
+                  ) {
+                    en.shockTimer = a.type === ArrowType.THUNDER || a.type === ArrowType.DIVINE_LASER ? 3.4 : 2.6;
                     this.sound.playElectric();
                     this.particles.spawnLightningBolt(
                       hit.hitX,
-                      hit.hitY + 3.8,
+                      hit.hitY + (a.type === ArrowType.DIVINE_LASER ? 6.8 : 3.8),
                       hit.hitX,
                       hit.hitY,
-                      a.type === ArrowType.EMPEROR ? 0xffd700 : a.type === ArrowType.LASER ? 0x22d3ee : 0x56f5ff
+                      a.type === ArrowType.EMPEROR || a.type === ArrowType.DIVINE_LASER
+                        ? 0xffd700
+                        : a.type === ArrowType.LASER
+                          ? 0x22d3ee
+                          : a.type === ArrowType.THUNDER
+                            ? 0xfef08a
+                            : 0x56f5ff
                     );
-                    if (a.type === ArrowType.EMPEROR) {
-                      this.triggerExplosion(hit.hitX, hit.hitY, 3.2, a.damage * 0.5, 18, 'player');
+                    if (a.type === ArrowType.EMPEROR || a.type === ArrowType.THUNDER || a.type === ArrowType.DIVINE_LASER) {
+                      this.triggerExplosion(
+                        hit.hitX,
+                        hit.hitY,
+                        a.type === ArrowType.DIVINE_LASER ? 4.0 : a.type === ArrowType.THUNDER ? 3.6 : 3.2,
+                        a.damage * (a.type === ArrowType.DIVINE_LASER ? 0.62 : 0.52),
+                        20,
+                        'player'
+                      );
                     }
-                    // Chain lightning arcs to up to 2 nearby enemies!
+                    // Chain lightning arcs to up to 2 nearby enemies (3 for DIVINE_LASER)!
                     let chains = 0;
+                    const maxChains = a.type === ArrowType.DIVINE_LASER ? 3 : 2;
                     for (const other of this.enemies) {
-                      if (other === en || !other.alive || chains >= 2) continue;
+                      if (other === en || !other.alive || chains >= maxChains) continue;
                       const oc = other.body.getCenterPosition();
-                      if (Math.hypot(oc.x - hit.hitX, oc.y - hit.hitY) <= 11.5) {
+                      if (Math.hypot(oc.x - hit.hitX, oc.y - hit.hitY) <= 12.5) {
                         chains++;
                         this.particles.spawnLightningBolt(
                           hit.hitX,
                           hit.hitY,
                           oc.x,
                           oc.y,
-                          a.type === ArrowType.EMPEROR ? 0xff5a26 : a.type === ArrowType.LASER ? 0x22d3ee : 0x7ef7ff
+                          a.type === ArrowType.DIVINE_LASER
+                            ? 0xfef08a
+                            : a.type === ArrowType.EMPEROR
+                              ? 0xff5a26
+                              : a.type === ArrowType.LASER
+                                ? 0x22d3ee
+                                : a.type === ArrowType.THUNDER
+                                  ? 0xfef08a
+                                  : 0x7ef7ff
                         );
                         const arcRes = other.takeDamage(a.damage * 0.65, 1.0, 12);
                         other.shockTimer = 1.8;
@@ -2142,35 +2410,53 @@ export class RagdollArchersEngine {
                       ? '#e879f9'
                       : spec.pierces
                         ? '#93c5fd'
-                        : a.type === ArrowType.ELECTRIC
+                        : a.type === ArrowType.ELECTRIC || a.type === ArrowType.PLASMA
                           ? '#56f5ff'
                           : a.type === ArrowType.ICE
                             ? '#7fe2ff'
-                            : a.type === ArrowType.POISON
+                            : a.type === ArrowType.POISON || a.type === ArrowType.ACID
                               ? '#7ef05c'
-                              : a.type === ArrowType.FIRE
-                                ? '#ff7a2b'
-                                : isHeavy
-                                  ? '#e6d8bd'
-                                  : '#ffffff';
+                              : a.type === ArrowType.CURSED
+                                ? '#e879f9'
+                                : a.type === ArrowType.FIRE || a.type === ArrowType.HELLFIRE
+                                  ? '#ff7a2b'
+                                  : a.type === ArrowType.DIVINE_LASER || a.type === ArrowType.ULTIMATE_DRAGON || a.type === ArrowType.INFINITY_GOD
+                                    ? '#fde047'
+                                    : a.type === ArrowType.BLACK_HOLE || a.type === ArrowType.SOUL_REAPER
+                                      ? '#c084fc'
+                                      : a.type === ArrowType.GLACIER || a.type === ArrowType.AQUA_TRIDENT || a.type === ArrowType.WIND_BLADE
+                                        ? '#7dd3fc'
+                                        : a.type === ArrowType.MAGMA || a.type === ArrowType.SANDSTORM
+                                          ? '#fb923c'
+                                          : isHeavy
+                                            ? '#e6d8bd'
+                                            : '#ffffff';
                   const label = isHead
                     ? 'HEADSHOT'
                     : spec.pierces
                       ? 'PIERCE!'
                       : spec.homing
                         ? 'SEEK!'
-                        : a.type === ArrowType.ELECTRIC
-                          ? 'SHOCK!'
-                          : isHeavy
-                            ? 'CRUSH'
-                            : undefined;
+                        : a.type === ArrowType.INFINITY_GOD
+                          ? 'INFINITY!'
+                          : a.type === ArrowType.BLACK_HOLE
+                            ? 'SINGULARITY!'
+                            : a.type === ArrowType.ELECTRIC || a.type === ArrowType.PLASMA
+                              ? 'SHOCK!'
+                              : a.type === ArrowType.HELLFIRE || a.type === ArrowType.MAGMA
+                                ? 'INFERNO!'
+                                : a.type === ArrowType.ULTIMATE_DRAGON
+                                  ? 'ULTIMATE!'
+                                  : isHeavy
+                                    ? 'CRUSH'
+                                    : undefined;
                   this.spawnDamagePopup(hit.hitX, hit.hitY + 0.55, `${dmg}`, color, isHead, label);
                   this.sound.playHit(isHead, isArmored);
                   this.particles.spawnBurst(
                     hit.hitX,
                     hit.hitY,
                     0,
-                    isHead ? 0xffd740 : a.type === ArrowType.ELECTRIC ? 0x45f3ff : spec.pierces ? 0x60a5fa : isArmored ? 0xd9e3f0 : 0xd4382c,
+                    isHead ? 0xffd740 : a.type === ArrowType.ELECTRIC || a.type === ArrowType.PLASMA ? 0x45f3ff : spec.pierces ? 0x60a5fa : isArmored ? 0xd9e3f0 : 0xd4382c,
                     isHead ? 16 : 9,
                     6.5,
                     0.11
@@ -2178,6 +2464,8 @@ export class RagdollArchersEngine {
 
                   if (killed) {
                     this.handleEnemyKilled(en, a.vx, a.vy, a.knockback, isHead);
+                  } else if (this.currentLevel.id >= 61 && Math.random() < 0.28) {
+                    en.triggerCounterattack();
                   }
                 }
               }
@@ -2202,57 +2490,89 @@ export class RagdollArchersEngine {
             a.type === ArrowType.EXPLOSIVE ||
             a.type === ArrowType.BOMB ||
             a.type === ArrowType.DYNAMITE ||
+            a.type === ArrowType.ROCKET ||
             a.type === ArrowType.COSMIC ||
-            a.type === ArrowType.GOD;
+            a.type === ArrowType.GOD ||
+            a.type === ArrowType.GOLDEN_DRAGON ||
+            a.type === ArrowType.HELLFIRE ||
+            a.type === ArrowType.ULTIMATE_DRAGON ||
+            a.type === ArrowType.MAGMA ||
+            a.type === ArrowType.BLACK_HOLE ||
+            a.type === ArrowType.INFINITY_GOD;
           if (isBlastArrow) {
             const rad =
-              a.type === ArrowType.GOD ? 3.9 : a.type === ArrowType.COSMIC ? 3.5 : spec.blastRadius ?? 3.3;
+              a.type === ArrowType.INFINITY_GOD
+                ? 5.0
+                : a.type === ArrowType.ULTIMATE_DRAGON || a.type === ArrowType.BLACK_HOLE
+                  ? 4.6
+                  : a.type === ArrowType.GOLDEN_DRAGON || a.type === ArrowType.HELLFIRE || a.type === ArrowType.MAGMA
+                    ? 4.2
+                    : a.type === ArrowType.GOD || a.type === ArrowType.ROCKET
+                      ? 3.9
+                      : a.type === ArrowType.COSMIC
+                        ? 3.5
+                        : spec.blastRadius ?? 3.3;
             this.triggerExplosion(hit.hitX, hit.hitY, rad, a.damage, 19, 'enemy');
-            if (a.type === ArrowType.GOD) {
-              this.particles.spawnLightningBolt(hit.hitX, hit.hitY + 7, hit.hitX, hit.hitY, 0xffd700);
-            } else if (a.type === ArrowType.COSMIC) {
-              this.particles.spawnShockwaveRing(hit.hitX, hit.hitY, 0, rad, 0x38bdf8, 0.45);
+            if (a.type === ArrowType.GOD || a.type === ArrowType.GOLDEN_DRAGON || a.type === ArrowType.ULTIMATE_DRAGON || a.type === ArrowType.INFINITY_GOD) {
+              this.particles.spawnLightningBolt(hit.hitX, hit.hitY + 7, hit.hitX, hit.hitY, a.type === ArrowType.ULTIMATE_DRAGON ? 0xff2a00 : 0xffd700);
+            } else if (a.type === ArrowType.COSMIC || a.type === ArrowType.BLACK_HOLE) {
+              this.particles.spawnShockwaveRing(hit.hitX, hit.hitY, 0, rad, a.type === ArrowType.BLACK_HOLE ? 0x9333ea : 0x38bdf8, 0.45);
             }
             a.mesh.parent?.remove(a.mesh);
             this.disposeObject3D(a.mesh);
             this.arrows.splice(i, 1);
           } else {
             const dmg = this.player.takeDamage(a.damage, hit.zone === 'head' ? 1.4 : 1.0);
-            const kbScale = a.type === ArrowType.DRAGON || a.type === ArrowType.HEAVY ? 0.62 : 0.44;
+            const kbScale = a.type === ArrowType.DRAGON || a.type === ArrowType.HEAVY || a.type === ArrowType.DIVINE_LASER || a.type === ArrowType.WIND_BLADE ? 0.62 : 0.44;
             this.player.body.applyImpulse(hit.nodeIndex, a.vx * kbScale, a.vy * 0.32 + 2.8, 0);
             if (a.type === ArrowType.FIRE || a.type === ArrowType.DRAGON) this.player.burnTimer = 3.2;
-            if (a.type === ArrowType.ICE) {
-              this.player.freezeTimer = Math.max(this.player.freezeTimer, 2.2);
+            if (a.type === ArrowType.ICE || a.type === ArrowType.GLACIER) {
+              this.player.freezeTimer = Math.max(this.player.freezeTimer, a.type === ArrowType.GLACIER ? 2.8 : 2.2);
               this.sound.playIceShatter();
             }
-            if (a.type === ArrowType.POISON || a.type === ArrowType.SHADOW) {
-              this.player.poisonTimer = Math.max(this.player.poisonTimer, 3.0);
+            if (a.type === ArrowType.POISON || a.type === ArrowType.SHADOW || a.type === ArrowType.ACID || a.type === ArrowType.CURSED || a.type === ArrowType.SOUL_REAPER) {
+              this.player.poisonTimer = Math.max(this.player.poisonTimer, a.type === ArrowType.ACID || a.type === ArrowType.CURSED || a.type === ArrowType.SOUL_REAPER ? 3.8 : 3.0);
             }
-            if (a.type === ArrowType.ELECTRIC || a.type === ArrowType.LASER || a.type === ArrowType.EMPEROR) {
+            if (
+              a.type === ArrowType.ELECTRIC ||
+              a.type === ArrowType.LASER ||
+              a.type === ArrowType.EMPEROR ||
+              a.type === ArrowType.THUNDER ||
+              a.type === ArrowType.PLASMA ||
+              a.type === ArrowType.DIVINE_LASER
+            ) {
               this.sound.playElectric();
               this.particles.spawnLightningBolt(
                 hit.hitX,
-                hit.hitY + 3.2,
+                hit.hitY + (a.type === ArrowType.DIVINE_LASER ? 5.2 : 3.2),
                 hit.hitX,
                 hit.hitY,
-                a.type === ArrowType.EMPEROR ? 0xffd700 : a.type === ArrowType.LASER ? 0x22d3ee : 0x56f5ff
+                a.type === ArrowType.EMPEROR || a.type === ArrowType.DIVINE_LASER
+                  ? 0xffd700
+                  : a.type === ArrowType.LASER || a.type === ArrowType.PLASMA
+                    ? 0x22d3ee
+                    : a.type === ArrowType.THUNDER
+                      ? 0xfef08a
+                      : 0x56f5ff
               );
             }
             this.hitFlashKey++;
-            this.shakeIntensity = Math.max(this.shakeIntensity, a.type === ArrowType.DRAGON ? 0.44 : 0.32);
+            this.shakeIntensity = Math.max(this.shakeIntensity, a.type === ArrowType.DRAGON || a.type === ArrowType.DIVINE_LASER ? 0.44 : 0.32);
             this.sound.playHit(false, true);
             const hitColor =
               a.type === ArrowType.ICE
                 ? '#7dd3fc'
-                : a.type === ArrowType.POISON
+                : a.type === ArrowType.POISON || a.type === ArrowType.ACID
                   ? '#a3e635'
-                  : a.type === ArrowType.SHADOW
+                  : a.type === ArrowType.SHADOW || a.type === ArrowType.CURSED
                     ? '#c084fc'
-                    : a.type === ArrowType.ELECTRIC || a.type === ArrowType.LASER
+                    : a.type === ArrowType.ELECTRIC || a.type === ArrowType.LASER || a.type === ArrowType.THUNDER || a.type === ArrowType.PLASMA
                       ? '#56f5ff'
-                      : '#ff5e4d';
+                      : a.type === ArrowType.DIVINE_LASER
+                        ? '#fde047'
+                        : '#ff5e4d';
             this.spawnDamagePopup(hit.hitX, hit.hitY + 0.65, `-${dmg}`, hitColor, hit.zone === 'head');
-            this.particles.spawnBurst(hit.hitX, hit.hitY, 0, a.type === ArrowType.ICE ? 0x7dd3fc : a.type === ArrowType.ELECTRIC ? 0x45f3ff : 0xff4433, 10, 5.5, 0.11);
+            this.particles.spawnBurst(hit.hitX, hit.hitY, 0, a.type === ArrowType.ICE ? 0x7dd3fc : a.type === ArrowType.ACID ? 0xa3e635 : a.type === ArrowType.CURSED ? 0xc084fc : a.type === ArrowType.ELECTRIC || a.type === ArrowType.THUNDER || a.type === ArrowType.PLASMA ? 0x45f3ff : 0xff4433, 10, 5.5, 0.11);
 
             a.stuck = true;
             this.player.visual.attachStuckArrow(a.mesh, hit.zone, a.mesh.position, a.mesh.quaternion);
@@ -2384,10 +2704,15 @@ export class RagdollArchersEngine {
     (this.trajectoryLine.material as THREE.LineDashedMaterial).color.setHex(spec.trailColor);
 
     const timeStep = 0.048;
-    const g = GRAVITY * spec.gravityMultiplier;
+    const g = GRAVITY * spec.gravityMultiplier * this.activeGravityScale;
+    const windMult =
+      this.player.selectedArrow === ArrowType.WIND_BLADE || this.player.selectedArrow === ArrowType.INFINITY_GOD
+        ? 0.45
+        : 1.0;
+    const windAx = this.activeWindForce * windMult;
     for (let i = 0; i < this.trajectorySteps; i++) {
       const t = i * timeStep;
-      const px = origin.x + vx * t;
+      const px = origin.x + vx * t + 0.5 * windAx * t * t;
       const py = origin.y + vy * t + 0.5 * g * t * t;
       pos.setXYZ(i, px, py, 0.12);
     }
@@ -2406,6 +2731,7 @@ export class RagdollArchersEngine {
       this.phase = GamePhase.DEFEAT;
       this.trajectoryLine.visible = false;
       this.sound.playDefeat();
+      this.sound.setBossMusicMode('normal');
       this.persistSave();
       this.pushSnapshot(true);
       return;
@@ -2422,9 +2748,10 @@ export class RagdollArchersEngine {
         const nextWave = this.currentLevel.waves[this.currentWaveIndex];
         this.sound.playArrowUnlock();
         this.showNotice(`Wave Cleared! ${nextWave.name} incoming...`);
-        // Grant a fair small heal + stamina refill between intense waves
-        this.player.hp = Math.min(this.player.maxHp, this.player.hp + Math.round(this.player.maxHp * 0.22));
+        // Grant a fair small heal + stamina refill + Ultimate charge between intense waves
+        this.player.hp = Math.min(this.player.maxHp, this.player.hp + Math.round(this.player.maxHp * 0.25));
         this.player.stamina = this.player.maxStamina;
+        this.ultimateCharge = 100;
         this.pushSnapshot(true);
         return;
       }
@@ -2432,6 +2759,7 @@ export class RagdollArchersEngine {
       this.phase = GamePhase.VICTORY;
       this.trajectoryLine.visible = false;
       this.sound.playVictory();
+      this.sound.setBossMusicMode('normal');
 
       const hpRatio = this.player.hp / Math.max(1, this.player.maxHp);
       this.starsEarned = hpRatio > 0.72 ? 3 : hpRatio > 0.35 ? 2 : 1;
@@ -2549,11 +2877,69 @@ export class RagdollArchersEngine {
         }
       }
 
+      // Grant extra ammo for Ultimate Legendary Weapons on Level 60 / Level 70 Grand Victory
+      if (this.currentLevel.id >= 60) {
+        const legendaries: ArrowType[] = [
+          ArrowType.GOLDEN_DRAGON,
+          ArrowType.THUNDER,
+          ArrowType.ROCKET,
+          ArrowType.SNIPER,
+          ArrowType.ACID,
+        ];
+        if (this.currentLevel.id >= 70) {
+          legendaries.push(
+            ArrowType.PLASMA,
+            ArrowType.HELLFIRE,
+            ArrowType.CURSED,
+            ArrowType.DIVINE_LASER,
+            ArrowType.ULTIMATE_DRAGON
+          );
+        }
+        if (this.currentLevel.id >= 80) {
+          const l80Weapons: ArrowType[] = [
+            ArrowType.WIND_BLADE,
+            ArrowType.MAGMA,
+            ArrowType.GLACIER,
+            ArrowType.SOUL_REAPER,
+            ArrowType.SANDSTORM,
+            ArrowType.AQUA_TRIDENT,
+            ArrowType.BLACK_HOLE,
+            ArrowType.INFINITY_GOD,
+          ];
+          for (const wt of l80Weapons) {
+            if (!this.saveData.unlockedArrows.includes(wt)) {
+              this.saveData.unlockedArrows.push(wt);
+              this.newlyUnlockedArrows.push(wt);
+            }
+            legendaries.push(wt);
+          }
+          if (!this.saveData.unlockedSkins.includes('god_emperor')) {
+            this.saveData.unlockedSkins.push('god_emperor');
+            this.newlyUnlockedSkin = 'god_emperor';
+          }
+          this.newlyUnlockedArrow = ArrowType.INFINITY_GOD;
+        }
+        const minAmmo = this.currentLevel.id >= 80 ? 25 : this.currentLevel.id >= 70 ? 20 : 15;
+        for (const lt of legendaries) {
+          this.saveData.ammo[lt] = Math.min(
+            Math.max(this.player.maxArrowCapacity, minAmmo),
+            Math.max(minAmmo, this.saveData.ammo[lt] ?? 0)
+          );
+        }
+      }
+
       const pc = this.player.body.getCenterPosition();
       this.particles.spawnConfetti(pc.x, pc.y + 2);
       if (this.currentLevel.id >= 10) {
         this.particles.spawnFireworks(pc.x, pc.y + 2.5);
-        this.victoryCelebrationTimer = 1.2;
+        this.victoryCelebrationTimer =
+          this.currentLevel.id >= 80
+            ? 0.4
+            : this.currentLevel.id >= 70
+              ? 0.5
+              : this.currentLevel.id >= 60
+                ? 0.65
+                : 1.2;
       }
       this.persistSave();
       this.pushSnapshot(true);
@@ -2591,6 +2977,31 @@ export class RagdollArchersEngine {
         if (m.map) {
           m.map.offset.x += simDt * 0.04;
           m.map.offset.y += simDt * 0.025;
+        }
+        if (this.currentLevel.risingLava && this.phase === GamePhase.PLAYING) {
+          const rise = (Math.sin(this.elapsed * 0.52) * 0.5 + 0.5) * 4.8;
+          const lavaTopY = this.baseLavaY + rise;
+          this.env.lavaMesh.position.y = lavaTopY;
+          if (this.player && !this.player.body.isRagdoll && this.hazardHitCooldown <= 0 && this.player.body.rootY < lavaTopY + 0.7) {
+            const dmg = this.player.takeDamage(18, 1.0);
+            this.player.burnTimer = Math.max(this.player.burnTimer, 3.0);
+            this.player.body.applyImpulse(1, 0, 22, 0);
+            this.hazardHitCooldown = 0.75;
+            this.hitFlashKey++;
+            this.shakeIntensity = Math.max(this.shakeIntensity, 0.45);
+            this.sound.playExplosion();
+            this.particles.spawnBurst(this.player.body.rootX, lavaTopY + 0.4, 0, 0xff5a1f, 16, 7, 0.18, 2.0, 0.65);
+            this.spawnDamagePopup(this.player.body.rootX, this.player.body.rootY + 1.2, `-${dmg}`, '#ff6b22', false, 'LAVA!');
+          }
+        }
+      }
+      // Subtle shifting sky/fog tint for Multiverse (L79) and Ultimate God Apocalypse (L80)
+      if (this.phase === GamePhase.PLAYING && (this.currentLevel.id === 79 || this.currentLevel.id === 80)) {
+        const hue = (this.elapsed * 0.035 + (this.currentLevel.id === 80 ? 0.92 : 0.72)) % 1;
+        const shiftColor = new THREE.Color().setHSL(hue, this.currentLevel.id === 80 ? 0.42 : 0.52, this.currentLevel.id === 80 ? 0.11 : 0.14);
+        if (this.scene.fog instanceof THREE.Fog) {
+          this.scene.fog.color.lerp(shiftColor, simDt * 0.8);
+          this.scene.background = this.scene.fog.color;
         }
       }
       for (const fr of this.env.floatingRocks) {
@@ -2696,24 +3107,81 @@ export class RagdollArchersEngine {
         if (sh.alive) sh.mesh.rotation.z *= Math.pow(0.05, dt);
       }
 
-      // 1. Moving spiked temple traps (Ancient Temple)
+      // 1. Moving arena traps (rotating blades, fire orbs, and spikes)
       for (const tr of this.activeTraps) {
         const off = Math.sin(this.elapsed * tr.speed + tr.phase) * tr.range;
         tr.x = tr.axis === 'x' ? tr.baseX + off : tr.baseX;
         tr.y = tr.axis === 'y' ? tr.baseY + off : tr.baseY;
         tr.mesh.position.set(tr.x, tr.y, 0);
-        tr.mesh.rotation.z += dt * 3.8;
+        tr.mesh.rotation.z += dt * (tr.kind === 'blade' ? 6.2 : tr.kind === 'fire_orb' ? 2.8 : tr.kind === 'electric' ? 5.0 : 4.2);
 
         if (this.player && !this.player.body.isRagdoll && this.hazardHitCooldown <= 0) {
           const pc = this.player.body.getCenterPosition();
           if (Math.hypot(pc.x - tr.x, pc.y - tr.y) < tr.radius + 0.55) {
-            const dmg = this.player.takeDamage(16, 1.0);
-            this.player.body.applyImpulse(1, (pc.x >= tr.x ? 1 : -1) * 18, 9, 0);
+            const baseDmg =
+              tr.kind === 'laser'
+                ? 25
+                : tr.kind === 'dark_magic'
+                  ? 24
+                  : tr.kind === 'fire_orb'
+                    ? 20
+                    : tr.kind === 'electric'
+                      ? 22
+                      : tr.kind === 'spike'
+                        ? 18
+                        : 16;
+            const dmg = this.player.takeDamage(baseDmg, 1.0);
+            const knockY = tr.kind === 'spike' ? 13 : 9;
+            this.player.body.applyImpulse(1, (pc.x >= tr.x ? 1 : -1) * 18, knockY, 0);
+            if (tr.kind === 'fire_orb') {
+              this.player.burnTimer = Math.max(this.player.burnTimer, 3.0);
+              this.particles.spawnBurst(pc.x, pc.y, 0, 0xff5a1f, 14, 6.0, 0.16, 1.5, 0.65);
+            } else if (tr.kind === 'electric') {
+              this.sound.playElectric();
+              this.particles.spawnLightningBolt(tr.x, tr.y + 4.5, pc.x, pc.y, 0x38bdf8);
+              this.particles.spawnBurst(pc.x, pc.y, 0, 0x38bdf8, 16, 7.2, 0.18, 0.6, 0.55);
+              this.lightningFlashKey++;
+            } else if (tr.kind === 'laser') {
+              this.sound.playElectric();
+              this.particles.spawnShockwaveRing(pc.x, pc.y, 0, 2.2, 0xf43f5e, 0.3);
+              this.particles.spawnBurst(pc.x, pc.y, 0, 0xf43f5e, 16, 7.5, 0.16, 0.4, 0.55);
+            } else if (tr.kind === 'dark_magic') {
+              this.player.poisonTimer = Math.max(this.player.poisonTimer, 3.2);
+              this.particles.spawnShockwaveRing(pc.x, pc.y, 0, 2.5, 0xa855f7, 0.35);
+              this.particles.spawnBurst(pc.x, pc.y, 0, 0xa855f7, 16, 6.8, 0.2, 1.2, 0.65);
+            } else {
+              this.particles.spawnBurst(pc.x, pc.y, 0, 0xe2e8f0, 10, 5.5, 0.12);
+            }
             this.hitFlashKey++;
             this.hazardHitCooldown = 0.8;
-            this.shakeIntensity = Math.max(this.shakeIntensity, 0.35);
+            this.shakeIntensity = Math.max(this.shakeIntensity, tr.kind === 'electric' || tr.kind === 'laser' ? 0.48 : 0.35);
             this.sound.playHit(false, true);
-            this.spawnDamagePopup(pc.x, pc.y + 1.0, `-${dmg}`, '#ff7847', false, 'TRAP!');
+            this.spawnDamagePopup(
+              pc.x,
+              pc.y + 1.0,
+              `-${dmg}`,
+              tr.kind === 'fire_orb'
+                ? '#ff6b22'
+                : tr.kind === 'electric'
+                  ? '#38bdf8'
+                  : tr.kind === 'laser'
+                    ? '#f43f5e'
+                    : tr.kind === 'dark_magic'
+                      ? '#c084fc'
+                      : '#ff7847',
+              false,
+              tr.kind === 'fire_orb'
+                ? 'BURN!'
+                : tr.kind === 'electric'
+                  ? 'SHOCK!'
+                  : tr.kind === 'laser'
+                    ? 'LASER!'
+                    : tr.kind === 'dark_magic'
+                      ? 'CURSE!'
+                      : tr.kind === 'spike'
+                        ? 'SPIKE!'
+                        : 'BLADE!'
+            );
           }
         }
       }
@@ -2864,6 +3332,7 @@ export class RagdollArchersEngine {
             this.enemies = [];
             for (const eDef of nextWave.enemies) {
               const en = new EnemyAI(eDef, this.textures.contactShadow);
+              en.body.gravityScale = this.activeGravityScale;
               this.enemies.push(en);
               this.scene.add(en.visual.group);
               const c = en.body.getCenterPosition();
@@ -2874,6 +3343,7 @@ export class RagdollArchersEngine {
               this.shakeIntensity = Math.max(this.shakeIntensity, 0.65);
               this.lightningFlashKey++;
             }
+            this.syncBossMusicMode();
             this.showNotice(nextWave.name);
             this.pushSnapshot(true);
           }
@@ -3139,16 +3609,48 @@ export class RagdollArchersEngine {
       }
       if (res.phaseChanged) {
         this.sound.playBossRoar();
-        this.shakeIntensity = Math.max(this.shakeIntensity, 0.7);
+        this.shakeIntensity = Math.max(this.shakeIntensity, en.bossPhase >= 5 ? 1.15 : 0.7);
         const bc = en.body.getCenterPosition();
-        this.particles.spawnExplosion(bc.x, bc.y, 0, 3.2);
+        this.particles.spawnExplosion(bc.x, bc.y, 0, en.bossPhase >= 5 ? 4.8 : 3.2);
         this.showNotice(
-          en.bossPhase === 4
-            ? `${en.name} enters FINAL PHASE IV!`
-            : en.bossPhase === 3
-              ? `${en.name} unleashes FULL WRATH!`
-              : `${en.name} enters Phase II!`
+          en.bossPhase >= 5
+            ? `${en.name} enters FINAL STAGE V!`
+            : en.bossPhase === 4
+              ? `${en.name} enters FINAL PHASE IV!`
+              : en.bossPhase === 3
+                ? `${en.name} unleashes FULL WRATH!`
+                : `${en.name} enters Phase II!`
         );
+        this.syncBossMusicMode();
+      }
+      if (res.healPulse && en.alive) {
+        const hc = en.body.getCenterPosition();
+        this.particles.spawnShockwaveRing(hc.x, hc.y, 0, 5.2, 0x4ade80, 0.45);
+        for (const ally of this.enemies) {
+          if (!ally.alive) continue;
+          const ac = ally.body.getCenterPosition();
+          if (Math.hypot(ac.x - hc.x, ac.y - hc.y) <= 10.5) {
+            const healAmt = Math.max(12, Math.round(ally.maxHp * 0.1));
+            ally.hp = Math.min(ally.maxHp, ally.hp + healAmt);
+            this.particles.spawnBurst(ac.x, ac.y, 0, 0x4ade80, 8, 4.2, 0.15, 2.2, 0.5);
+            this.spawnDamagePopup(ac.x, ac.y + 0.9, `+${healAmt}`, '#4ade80', false, 'HEAL');
+          }
+        }
+      }
+      if (res.protectPulse && en.alive) {
+        const pc2 = en.body.getCenterPosition();
+        this.particles.spawnShockwaveRing(pc2.x, pc2.y, 0, 6.0, 0x38bdf8, 0.45);
+        let shieldedCount = 0;
+        for (const ally of this.enemies) {
+          if (!ally.alive || shieldedCount >= 2) continue;
+          const ac = ally.body.getCenterPosition();
+          if (Math.hypot(ac.x - pc2.x, ac.y - pc2.y) <= 12.0 && !ally.shieldActive) {
+            ally.shieldActive = true;
+            shieldedCount++;
+            this.particles.spawnBurst(ac.x, ac.y, 0, 0x38bdf8, 10, 5.0, 0.16, 1.0, 0.45);
+            this.spawnDamagePopup(ac.x, ac.y + 0.95, 'SHIELD', '#38bdf8', false);
+          }
+        }
       }
       if (res.summonTriggered) {
         const pIdx1 = Math.min(1, Math.max(0, this.activePlatforms.length - 1));
@@ -3180,6 +3682,7 @@ export class RagdollArchersEngine {
                   ];
         for (const sd of summonDefs) {
           const minion = new EnemyAI(sd, this.textures.contactShadow);
+          minion.body.gravityScale = this.activeGravityScale;
           spawnedMinions.push(minion);
           this.scene.add(minion.visual.group);
           this.particles.spawnBurst(sd.x, sd.y, 0, burstColor, 16, 7.5, 0.22, -4, 0.6);
@@ -3206,6 +3709,10 @@ export class RagdollArchersEngine {
             this.spawnDamagePopup(pc.x, pc.y + 1.2, `-${dmg}`, '#f97316', true, 'SHOCKWAVE!');
           }
         }
+      }
+      if (res.teleportBurst && en.alive) {
+        this.particles.spawnShockwaveRing(res.teleportBurst.x, res.teleportBurst.y, 0, 2.8, 0x38bdf8, 0.32);
+        this.particles.spawnBurst(res.teleportBurst.x, res.teleportBurst.y, 0, 0xc084fc, 14, 7.2, 0.16, 0.8, 0.55);
       }
       if (res.bossSpecial && en.alive) {
         this.executeBossSpecial(en, res.bossSpecial.kind, res.bossSpecial.x, res.bossSpecial.y, res.bossSpecial.phase);
@@ -3458,6 +3965,23 @@ export class RagdollArchersEngine {
     this.camera.lookAt(this.camLook);
   }
 
+  private syncBossMusicMode(): void {
+    if (this.phase !== GamePhase.PLAYING) {
+      this.sound.setBossMusicMode('normal');
+      return;
+    }
+    const livingBoss = this.enemies.find((en) => en.alive && en.type === 'boss');
+    if (livingBoss) {
+      if (livingBoss.bossVariant === 'immortal_dark_dragon_god' || livingBoss.bossVariant === 'apocalypse') {
+        this.sound.setBossMusicMode('final');
+      } else {
+        this.sound.setBossMusicMode('boss');
+      }
+    } else {
+      this.sound.setBossMusicMode('normal');
+    }
+  }
+
   private pushSnapshot(force = false): void {
     const now = performance.now();
     if (!force && now - this.lastSnapPush < 55) return;
@@ -3499,6 +4023,8 @@ export class RagdollArchersEngine {
             poisoned: en.poisonTimer > 0,
             shocked: en.shockTimer > 0,
             shielded: en.shieldActive || en.invulnerable,
+            stealthed: en.stealthed,
+            role: en.role !== 'standard' ? en.role : undefined,
           });
         }
       }
@@ -3585,6 +4111,7 @@ export class RagdollArchersEngine {
       slowMoActive: this.slowMoTimer > 0,
       diamondShieldTimer: this.player?.shieldTimer ?? 0,
       rainStormTimer: this.rainStormTimer,
+      ultimateCharge: Math.round(this.ultimateCharge),
       floatingDamages: this.floatingDamages.map((fd) => fd.data),
       enemyTags,
       saveData: {
@@ -3599,6 +4126,9 @@ export class RagdollArchersEngine {
         completedLevels: { ...this.saveData.completedLevels },
       },
       noticeText: this.noticeText,
+      windForce: this.activeWindForce,
+      gravityScale: this.activeGravityScale,
+      weatherOverlay: this.currentLevel.weatherOverlay,
     });
   }
 
